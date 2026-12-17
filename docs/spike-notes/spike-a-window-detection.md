@@ -103,4 +103,3 @@ Consequences for the design doc:
 - What is the CPU and memory cost of paymo's per-event icon generation over a long session?
 - Should the music **pause** when the PC locks, or keep playing? (Product decision for the design doc.)
 - Does `app.quit()` hang because paymo's watch thread isn't closed on `unsubscribe`?
-- Should the vitest duplication be fixed by hoisting a single Vitest to the root?
