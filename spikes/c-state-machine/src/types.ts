@@ -1,0 +1,40 @@
+/** What the focus watcher reports. 'none' = no focused window (lock screen, UAC prompt, ...). */
+export type FocusInput =
+  | { kind: 'focus'; processName: string; title: string; timestamp: number }
+  | { kind: 'none'; timestamp: number };
+
+/** Everything step() accepts. Time only ever enters through `timestamp` (ms). */
+export type Input =
+  | FocusInput
+  | { kind: 'tick'; timestamp: number } // time passes, nothing else happens
+  | { kind: 'manualOverride'; timestamp: number } // user took control: pause auto-switching
+  | { kind: 'resumeAuto'; timestamp: number }; // end the pause early
+
+/** What step() asks the outside world to do. */
+export type Effect = { type: 'play'; profileId: string; playlistId: string };
+
+export type ProfileConfig = { id: string; playlistId: string; apps: string[] };
+
+/** Validated config, built by createConfig(). */
+export type Config = {
+  readonly profiles: readonly ProfileConfig[];
+  readonly enterDwellMs: number; // nothing playing yet -> wait this long before playing
+  readonly leaveDwellMs: number; // another profile playing -> wait this long before switching
+  readonly manualOverrideMs: number; // how long a manual override pauses auto-switching
+  /** lower-case process name -> profile id */
+  readonly profileByApp: ReadonlyMap<string, string>;
+};
+
+/** A profile waiting for its dwell time to pass before it plays. */
+export type Candidate = { profileId: string; deadline: number };
+
+/** Plain data only. Titles are never stored here. */
+export type State = {
+  currentProfileId: string | null; // whose playlist is playing (null = nothing yet)
+  focusedProfileId: string | null; // profile of the last non-neutral focus (null = unlinked or unknown)
+  candidate: Candidate | null;
+  pausedUntil: number | null; // end of a manual override
+  nextDeadline: number | null; // earliest time step() needs a tick: pausedUntil ?? candidate.deadline
+};
+
+export type StepResult = { state: State; effects: Effect[] };
