@@ -85,6 +85,10 @@ describe('11. manual override', () => {
 
   it('resumeAuto when not paused changes nothing', () => {
     const { state } = run(config, [focus(0, 'Code.exe', '<redacted>')]);
-    expect(step(state, resumeAuto(1_000), config)).toEqual({ state, effects: [] });
+    // Only the clock bookkeeping moves; no decision state changes.
+    expect(step(state, resumeAuto(1_000), config)).toEqual({
+      state: { ...state, lastTimestamp: 1_000 },
+      effects: [],
+    });
   });
 });

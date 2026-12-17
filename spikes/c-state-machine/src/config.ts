@@ -5,9 +5,16 @@ export type ConfigInput = {
   enterDwellMs?: number;
   leaveDwellMs?: number;
   manualOverrideMs?: number;
+  /** Apps that are invisible to switching (like neutral windows). Replaces the default list. */
+  ignoredApps?: string[];
 };
 
-export const DEFAULTS = { enterDwellMs: 10_000, leaveDwellMs: 60_000, manualOverrideMs: 300_000 };
+export const DEFAULTS = {
+  enterDwellMs: 10_000,
+  leaveDwellMs: 60_000,
+  manualOverrideMs: 300_000,
+  ignoredApps: ['Spotify.exe'], // the music app is a control surface, not an activity
+};
 
 /** Validates the profiles and timings and builds the app -> profile lookup. Throws on bad config. */
 export function createConfig(input: ConfigInput): Config {
@@ -18,6 +25,7 @@ export function createConfig(input: ConfigInput): Config {
   requirePositive('leaveDwellMs', leaveDwellMs);
   requirePositive('manualOverrideMs', manualOverrideMs);
 
+  const ignoredApps = new Set((input.ignoredApps ?? DEFAULTS.ignoredApps).map(appKey));
   const profileIds = new Set<string>();
   const profileByApp = new Map<string, string>();
 
@@ -33,6 +41,11 @@ export function createConfig(input: ConfigInput): Config {
 
     for (const app of profile.apps) {
       const key = appKey(app);
+      if (ignoredApps.has(key)) {
+        throw new Error(
+          `App "${app}" is in profile "${profile.id}" and in ignoredApps. Remove it from one of them.`,
+        );
+      }
       const owner = profileByApp.get(key);
       if (owner !== undefined && owner !== profile.id) {
         throw new Error(
@@ -49,6 +62,7 @@ export function createConfig(input: ConfigInput): Config {
     leaveDwellMs,
     manualOverrideMs,
     profileByApp,
+    ignoredApps,
   });
 }
 

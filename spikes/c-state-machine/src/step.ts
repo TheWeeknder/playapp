@@ -11,19 +11,24 @@ export function initialState(): State {
     pausedUntil: null,
     lockedSince: null,
     nextDeadline: null,
+    lastTimestamp: null,
   };
 }
 
 /**
  * The whole switching logic: (state, input) -> new state + effects. Pure: no clock, no timers.
- * 1. Catch up on time: fire every deadline up to input.timestamp, each at its own deadline time.
+ * 0. Never let time go backwards (e.g. a system clock change): use max(previous, current).
+ * 1. Catch up on time: fire every deadline up to that time, each at its own deadline time.
  * 2. Apply the input itself.
  */
-export function step(state: State, input: Input, config: Config): StepResult {
+export function step(state: State, rawInput: Input, config: Config): StepResult {
+  const timestamp = Math.max(rawInput.timestamp, state.lastTimestamp ?? rawInput.timestamp);
+  const input: Input = { ...rawInput, timestamp };
+
   const effects: Effect[] = [];
-  let next = fireDueDeadlines(state, input.timestamp, config, effects);
+  let next = fireDueDeadlines(state, timestamp, config, effects);
   next = applyInput(next, input, config);
-  return { state: next, effects };
+  return { state: { ...next, lastTimestamp: timestamp }, effects };
 }
 
 function fireDueDeadlines(state: State, now: number, config: Config, effects: Effect[]): State {
@@ -51,7 +56,7 @@ function applyInput(state: State, input: Input, config: Config): State {
       const next = updateLock(state, input, config);
       // Neutral windows are otherwise ignored. ('none' is always neutral; the second
       // check only tells TypeScript that `input` is a 'focus' input below.)
-      if (isNeutral(input) || input.kind === 'none') return next;
+      if (isNeutral(input, config) || input.kind === 'none') return next;
       const focusedProfileId = config.profileByApp.get(appKey(input.processName)) ?? null;
       return reevaluate({ ...next, focusedProfileId }, input.timestamp, config);
     }

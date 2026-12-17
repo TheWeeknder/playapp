@@ -104,7 +104,9 @@ describe('5. neutral windows during a dwell do not cancel or restart it', () => 
       ),
     ];
     for (const input of neutrals) {
-      expect(step(state, input, config)).toEqual({ state, effects: [] });
+      // Only the clock bookkeeping moves; no decision state changes.
+      const expected = { ...state, lastTimestamp: input.timestamp };
+      expect(step(state, input, config)).toEqual({ state: expected, effects: [] });
     }
   });
 });
@@ -141,6 +143,17 @@ describe('8. unlinked apps', () => {
 
     const later = run(config, [tick(26_399)], state);
     expect(later.effects).toEqual([{ ...play('focus'), at: 26_399 }]);
+  });
+
+  it('Spotify.exe is ignored, not unlinked: it does NOT cancel Code\'s dwell (synthetic)', () => {
+    const { effects } = run(config, [
+      focus(0, 'Code.exe', '<redacted>'),
+      focus(3_000, 'Spotify.exe', '<redacted>'), // e.g. picking a song
+      focus(6_000, 'Code.exe', '<redacted>'),
+      tick(9_999),
+      tick(10_000),
+    ]);
+    expect(effects).toEqual([{ ...play('focus'), at: 10_000 }]);
   });
 
   it('Notepad.exe never changes the current profile (synthetic)', () => {

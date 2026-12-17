@@ -27,6 +27,15 @@ describe('13. config validation', () => {
     ).toThrow(/Profile "chill" has no apps/);
   });
 
+  it('throws when an app is both in a profile and on the ignore list', () => {
+    expect(() =>
+      createConfig({
+        profiles: [{ id: 'chill', playlistId: 'c', apps: ['Spotify.exe'] }],
+        ignoredApps: ['spotify.exe'],
+      }),
+    ).toThrow(/"Spotify\.exe" is in profile "chill" and in ignoredApps/);
+  });
+
   it('throws when a profile id is used twice', () => {
     expect(() =>
       createConfig({

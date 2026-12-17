@@ -23,6 +23,8 @@ export type Config = {
   readonly manualOverrideMs: number; // how long a manual override pauses auto-switching
   /** lower-case process name -> profile id */
   readonly profileByApp: ReadonlyMap<string, string>;
+  /** lower-case process names that are ignored completely (default: spotify.exe) */
+  readonly ignoredApps: ReadonlySet<string>;
 };
 
 /** A profile waiting for its dwell time to pass before it plays. */
@@ -36,6 +38,7 @@ export type State = {
   pausedUntil: number | null; // end of a manual override
   lockedSince: number | null; // PC locked since then: the dwell is paused
   nextDeadline: number | null; // earliest time step() needs a tick (pause end, or dwell end if unlocked)
+  lastTimestamp: number | null; // latest input time seen; earlier timestamps are clamped up to it
 };
 
 export type StepResult = { state: State; effects: Effect[] };
