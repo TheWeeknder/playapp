@@ -94,9 +94,10 @@ describe('5. neutral windows during a dwell do not cancel or restart it', () => 
 
   it('a neutral input leaves the state exactly as it was', () => {
     const { state } = run(config, [focus(0, 'RobloxPlayerBeta.exe', 'Roblox')]);
+    // LockApp.exe is left out on purpose: it is neutral for matching, but it pauses the dwell
+    // (see tests/lock.test.ts).
     const neutrals = [
       focus(100, 'SearchHost.exe', 'Search'),
-      focus(200, 'LockApp.exe', 'Windows Default Lock Screen'),
       none(300),
       ...['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow'].map((title) =>
         focus(400, 'explorer.exe', title),

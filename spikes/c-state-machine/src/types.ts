@@ -34,7 +34,8 @@ export type State = {
   focusedProfileId: string | null; // profile of the last non-neutral focus (null = unlinked or unknown)
   candidate: Candidate | null;
   pausedUntil: number | null; // end of a manual override
-  nextDeadline: number | null; // earliest time step() needs a tick: pausedUntil ?? candidate.deadline
+  lockedSince: number | null; // PC locked since then: the dwell is paused
+  nextDeadline: number | null; // earliest time step() needs a tick (pause end, or dwell end if unlocked)
 };
 
 export type StepResult = { state: State; effects: Effect[] };

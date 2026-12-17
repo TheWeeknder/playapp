@@ -9,6 +9,7 @@ export function initialState(): State {
     focusedProfileId: null,
     candidate: null,
     pausedUntil: null,
+    lockedSince: null,
     nextDeadline: null,
   };
 }
@@ -47,11 +48,12 @@ function applyInput(state: State, input: Input, config: Config): State {
       return state; // time catch-up already happened
     case 'focus':
     case 'none': {
-      // Neutral windows are ignored completely. ('none' is always neutral; the second
+      const next = updateLock(state, input, config);
+      // Neutral windows are otherwise ignored. ('none' is always neutral; the second
       // check only tells TypeScript that `input` is a 'focus' input below.)
-      if (isNeutral(input) || input.kind === 'none') return state;
+      if (isNeutral(input) || input.kind === 'none') return next;
       const focusedProfileId = config.profileByApp.get(appKey(input.processName)) ?? null;
-      return reevaluate({ ...state, focusedProfileId }, input.timestamp, config);
+      return reevaluate({ ...next, focusedProfileId }, input.timestamp, config);
     }
     case 'manualOverride':
       // Pause auto-switching (a second override restarts the pause). Any pending candidate is dropped.
@@ -66,8 +68,34 @@ function applyInput(state: State, input: Input, config: Config): State {
   }
 }
 
+/**
+ * The lock screen (LockApp.exe) pauses the dwell; the next other focused window ends the lock.
+ * 'none' alone doesn't lock or unlock: it also happens on UAC prompts.
+ */
+function updateLock(state: State, input: Input, config: Config): State {
+  if (input.kind !== 'focus') return state;
+  const isLockScreen = appKey(input.processName) === 'lockapp.exe';
+
+  if (isLockScreen) {
+    if (state.lockedSince !== null) return state; // already locked: keep the original start
+    return withDeadline({ ...state, lockedSince: input.timestamp });
+  }
+  if (state.lockedSince === null) return state;
+
+  // Unlocked: time spent locked doesn't count, so push the dwell deadline back by that much.
+  const lockedFor = input.timestamp - state.lockedSince;
+  const candidate = state.candidate && {
+    ...state.candidate,
+    deadline: state.candidate.deadline + lockedFor,
+  };
+  return reevaluate({ ...state, lockedSince: null, candidate }, input.timestamp, config);
+}
+
 /** Decide what the candidate should be, given what is focused and what is playing. */
 function reevaluate(state: State, now: number, config: Config): State {
+  if (state.lockedSince !== null) {
+    return withDeadline(state); // while locked, no dwell starts or changes (updateLock re-checks on unlock)
+  }
   const focused = state.focusedProfileId;
   if (state.pausedUntil !== null || focused === null || focused === state.currentProfileId) {
     // Paused, unlinked app, or back on the playing profile: no candidate.
@@ -80,9 +108,10 @@ function reevaluate(state: State, now: number, config: Config): State {
   return withDeadline({ ...state, candidate: { profileId: focused, deadline: now + dwell } });
 }
 
-/** Recompute nextDeadline: the earliest moment something must happen. */
+/** Recompute nextDeadline: the earliest moment something must happen. A locked dwell has none. */
 function withDeadline(state: State): State {
-  return { ...state, nextDeadline: state.pausedUntil ?? state.candidate?.deadline ?? null };
+  const dwellDeadline = state.lockedSince === null ? state.candidate?.deadline : undefined;
+  return { ...state, nextDeadline: state.pausedUntil ?? dwellDeadline ?? null };
 }
 
 function playEffect(profileId: string, config: Config): Effect {
