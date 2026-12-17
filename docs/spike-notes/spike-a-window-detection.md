@@ -46,6 +46,7 @@ Tested with `--lib paymo` only. Window titles are redacted where they contained 
 | Chrome                                 | Yes: `chrome.exe` | Yes: tab title + "- Google Chrome" | Title changes fire extra events. Tab-based matching is feasible for the stretch goal. |
 | Spotify desktop app                    | Yes: `Spotify.exe` | Yes: "Spotify Premium" when idle | Track-title behaviour while playing not captured. |
 | Fullscreen/windowed game (e.g. Roblox) | Yes: `RobloxPlayerBeta.exe` (windowed and fullscreen) | Yes: "Roblox" | Detected and switched cleanly. Roblox's fullscreen is borderless-style; exclusive-fullscreen games not tested. |
+| Elevated (run-as-administrator) app | Yes: `cmd.exe` ("Administrator: Command Prompt") | Yes | Detected by a non-elevated watcher. Title changed from "Command Prompt" to "Administrator: Command Prompt" ~31 ms after the first event. A `(no focused window)` event just before it was likely the UAC consent prompt. |
 | Task Manager                           | Yes: `Taskmgr.exe` | Yes: "Task Manager" | Instant. |
 | Windows lock screen / desktop          | Lock: `(no focused window)` → `LockApp.exe` → `explorer.exe` ("UnlockingWindow") → app | Yes | Desktop/Search/Alt-Tab show up as `explorer.exe` / `SearchHost.exe` (see below). |
 
@@ -91,7 +92,7 @@ Consequences for the design doc:
 
 - **D3 confirmed:** match by `processName` (basename of `path`), never by title. Change detection compares process name only.
 - **D11 (new):** a built-in neutral list that never changes the current profile and never resets a dwell timer: `SearchHost.exe`; `explorer.exe` with title `""`, `"Task Switching"`, `"TaskbarExtendedUIFlyout"` or `"UnlockingWindow"`; `LockApp.exe`; and the `(no focused window)` state.
-- **Q3 resolved** for normal apps, borderless fullscreen games and elevated windows (pending the confirmation noted in the Results table).
+- **Q3 resolved** for normal apps, borderless fullscreen games and elevated windows (confirmed: the watcher ran non-elevated).
 
 ## Open questions
 
