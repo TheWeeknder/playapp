@@ -27,11 +27,16 @@ export function step(state: State, input: Input, config: Config): StepResult {
 
 function fireDueDeadlines(state: State, now: number, config: Config, effects: Effect[]): State {
   while (state.nextDeadline !== null && state.nextDeadline <= now) {
-    const candidate = state.candidate;
-    if (candidate === null) break; // only candidates have deadlines for now
-    // The candidate stayed focused for its whole dwell: it becomes the current profile.
-    effects.push(playEffect(candidate.profileId, config));
-    state = withDeadline({ ...state, currentProfileId: candidate.profileId, candidate: null });
+    if (state.pausedUntil !== null) {
+      // The manual override ran out: look at what is focused as of the pause end.
+      const pauseEnd = state.pausedUntil;
+      state = reevaluate({ ...state, pausedUntil: null }, pauseEnd, config);
+    } else if (state.candidate !== null) {
+      // The candidate stayed focused for its whole dwell: it becomes the current profile.
+      const profileId = state.candidate.profileId;
+      effects.push(playEffect(profileId, config));
+      state = withDeadline({ ...state, currentProfileId: profileId, candidate: null });
+    }
   }
   return state;
 }
@@ -49,19 +54,27 @@ function applyInput(state: State, input: Input, config: Config): State {
       return reevaluate({ ...state, focusedProfileId }, input.timestamp, config);
     }
     case 'manualOverride':
+      // Pause auto-switching (a second override restarts the pause). Any pending candidate is dropped.
+      return withDeadline({
+        ...state,
+        pausedUntil: input.timestamp + config.manualOverrideMs,
+        candidate: null,
+      });
     case 'resumeAuto':
-      return state; // not handled yet (next commit)
+      if (state.pausedUntil === null) return state; // not paused: nothing to resume
+      return reevaluate({ ...state, pausedUntil: null }, input.timestamp, config);
   }
 }
 
 /** Decide what the candidate should be, given what is focused and what is playing. */
 function reevaluate(state: State, now: number, config: Config): State {
   const focused = state.focusedProfileId;
-  if (focused === null || focused === state.currentProfileId) {
-    return withDeadline({ ...state, candidate: null }); // unlinked app, or back on the playing profile
+  if (state.pausedUntil !== null || focused === null || focused === state.currentProfileId) {
+    // Paused, unlinked app, or back on the playing profile: no candidate.
+    return withDeadline({ ...state, candidate: null });
   }
   if (state.candidate?.profileId === focused) {
-    return state; // same candidate profile: keep its timer running
+    return withDeadline(state); // same candidate profile: keep its timer running
   }
   const dwell = state.currentProfileId === null ? config.enterDwellMs : config.leaveDwellMs;
   return withDeadline({ ...state, candidate: { profileId: focused, deadline: now + dwell } });

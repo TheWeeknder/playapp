@@ -17,7 +17,7 @@ const APPS = [
   'Slack.exe', 'Notepad.exe', 'Spotify.exe', 'SearchHost.exe', 'LockApp.exe', 'explorer.exe',
 ];
 const EXPLORER_TITLES = ['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Downloads'];
-const KINDS: Input['kind'][] = ['focus', 'focus', 'focus', 'none', 'tick'];
+const KINDS: Input['kind'][] = ['focus', 'focus', 'focus', 'none', 'tick', 'manualOverride', 'resumeAuto'];
 
 /** Small seeded random generator (mulberry32), so every run tests the same sequences. */
 function seededRandom(seed: number): () => number {
