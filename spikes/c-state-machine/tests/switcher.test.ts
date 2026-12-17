@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { createConfig } from '../src/config.js';
+import { Switcher } from '../src/switcher.js';
+import type { Effect } from '../src/types.js';
+import { FakeScheduler } from './helpers/fake-scheduler.js';
+import { TEST_PROFILES } from './helpers/profiles.js';
+
+// synthetic: driven through the runtime wrapper with a fake clock.
+const config = createConfig({ profiles: TEST_PROFILES }); // enter 10 s, leave 60 s, override 300 s
+
+function setup() {
+  const scheduler = new FakeScheduler();
+  const played: { profileId: string; at: number }[] = [];
+  const switcher = new Switcher(config, scheduler, (effect: Effect) =>
+    played.push({ profileId: effect.profileId, at: scheduler.now() }),
+  );
+  return { scheduler, switcher, played };
+}
+
+describe('15. Switcher + FakeScheduler', () => {
+  it('a finished dwell fires through the scheduler at the right fake time, once', () => {
+    const { scheduler, switcher, played } = setup();
+    switcher.focus('Code.exe', '<redacted>');
+    expect(scheduler.pendingTimers).toBe(1);
+
+    scheduler.advanceBy(9_999);
+    expect(played).toEqual([]);
+
+    scheduler.advanceBy(1);
+    expect(played).toEqual([{ profileId: 'focus', at: 10_000 }]);
+
+    scheduler.advanceBy(600_000);
+    expect(played).toHaveLength(1);
+    expect(scheduler.pendingTimers).toBe(0);
+  });
+
+  it('keeps only one timer and re-arms it when the candidate changes', () => {
+    const { scheduler, switcher, played } = setup();
+    switcher.focus('Code.exe', '<redacted>'); // focus candidate, deadline 10 000
+    scheduler.advanceBy(5_000);
+    switcher.focus('RobloxPlayerBeta.exe', 'Roblox'); // gaming candidate, deadline 15 000
+    expect(scheduler.pendingTimers).toBe(1);
+
+    scheduler.advanceBy(60_000);
+    expect(played).toEqual([{ profileId: 'gaming', at: 15_000 }]);
+  });
+
+  it('dispose() cancels the pending timer and ignores later input', () => {
+    const { scheduler, switcher, played } = setup();
+    switcher.focus('Code.exe', '<redacted>');
+    scheduler.advanceBy(5_000);
+
+    switcher.dispose();
+    expect(scheduler.pendingTimers).toBe(0);
+
+    switcher.focus('Code.exe', '<redacted>');
+    scheduler.advanceBy(600_000);
+    expect(played).toEqual([]);
+    expect(scheduler.pendingTimers).toBe(0);
+  });
+});
