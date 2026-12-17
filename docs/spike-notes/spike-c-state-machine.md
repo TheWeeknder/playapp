@@ -1,3 +1,71 @@
 # Spike C: State machine
 
-Not started
+## Goal
+
+Build and test the core "when should the music switch?" logic as pure code: focus events in, "play profile X" effects out. No Electron, Spotify, OS calls, real timers or storage. The code should move into `src/main/core/` unchanged.
+
+Date: 2026-12-17. Code: `spikes/c-state-machine/`.
+
+## Design
+
+- **Pure reducer:** `step(state, input, config) → { state, effects }`. The state is plain data: `currentProfileId`, `focusedProfileId`, `candidate { profileId, deadline }`, `pausedUntil`, `nextDeadline`. **Titles are never stored.**
+- **Inputs:** `focus` (process name + title), `none`, `tick`, `manualOverride`, `resumeAuto`. Each carries a `timestamp`, the only way time enters.
+- **Effect:** `{ type: 'play', profileId, playlistId }`. Resuming vs restarting is the playback layer's job.
+- **Time catch-up:** every `step()` first fires all deadlines ≤ the input's timestamp, each at its own deadline time. A late tick therefore never loses a finished dwell.
+- **Rules:**
+  - **Neutral windows** are ignored completely: `SearchHost.exe`, `LockApp.exe`, `none`, and `explorer.exe` titled `""`, `Task Switching`, `TaskbarExtendedUIFlyout` or `UnlockingWindow`. `isNeutral()` is the only code that reads a title.
+  - **Unlinked app:** cancels the candidate and never changes what is playing.
+  - **Linked app ≠ playing profile:** becomes the candidate. Dwell is 10 s if nothing is playing, 60 s if something else is. Another app in the same profile keeps the timer; a different profile restarts it; returning to the playing profile cancels it. When the dwell finishes, play.
+  - **Manual override:** pauses for 300 s and drops the candidate. When the pause ends (by time or `resumeAuto`), a fresh dwell starts from that moment.
+- **Config:** `createConfig()` validates. It rejects an app in two profiles (case-insensitive), a profile with no apps, a duplicate profile id, and non-positive or non-finite timings.
+- **Runtime:** `Switcher(config, scheduler, onEffect)` stamps inputs with `scheduler.now()` and keeps **one** timer armed for `state.nextDeadline`. `dispose()` cancels it. Tests use a manual `FakeScheduler`.
+
+## Results
+
+- **52 tests pass**, `tsc --noEmit` (strict) is clean, and no real timers or clock are used in `src/` or `tests/`.
+- Your 5 real Spike A logs (`tests/fixtures/`, titles redacted) drive scenarios 1, 3, 5, 6 and 8. The longer scenarios (2, 4, 7, 9–12, 14, 15) are marked synthetic.
+
+| # | Scenario | Result |
+|---|---|---|
+| 1 | Quick Alt-Tab Code → Roblox → Code (real log), focus playing | No play, even at +120 s |
+| 2 | Code for 10 s, nothing playing | Plays focus once at 10 000 ms, not at 9 999 |
+| 3 | Roblox 5.2 s / Teams 2.8 s (real logs) | Neither plays. Focus's dwell restarts on return (plays at 20 411 ms in the Roblox log) |
+| 4 | Gaming playing, Teams 30 s / 60 s | No play / plays productivity at exactly 60 000 ms |
+| 5 | Search, explorer overlays, flyout, no-focus during a dwell (real logs) | Dwell neither cancelled nor restarted. A neutral input leaves the state identical |
+| 6 | Lock → unlock while focus plays (real log) | No effects, no re-trigger |
+| 7 | Code → WindowsTerminal → Code | Timer not reset, one play |
+| 8 | Unlinked app: cmd.exe (real log), Notepad.exe | Cancels the candidate (nothing at 10 000; fresh dwell from 16 399). Never changes what plays |
+| 9 | Back to the playing profile before the dwell ends | Candidate cancelled |
+| 10 | Staying on / returning to the playing profile | Never plays it again |
+| 11 | Manual override | Nothing during the pause; fresh dwell from expiry; `resumeAuto` ends it early |
+| 12 | Identical timestamps / duplicate events | One play only |
+| 13 | Config validation | Clear errors for each bad config |
+| 14 | `code.exe` / `CODE.EXE` vs `Code.exe` | Same profile, timer not reset |
+| 15 | Switcher + FakeScheduler | Fires once at the right fake time; one timer at a time; `dispose()` cancels |
+| P | 1 000 seeded random sequences × 60 inputs | Never throws, never plays the current profile, `nextDeadline` never in the past |
+
+## Problems found
+
+- **The intermittent Vitest error from Spike A appeared again:** `TypeError: Cannot read properties of undefined (reading 'config')`, in every test file before any test ran.
+  - `npm test` runs in Spike C: runs 1–3 normal, **runs 4–10 failed (7 in a row)**, runs 11–17 normal.
+  - At the same time, `npx vitest run` passed (42/42) and `npm test -- tests/config.test.ts` passed. The failing files included `config.test.ts`, which was unchanged since it last passed.
+  - Spike A also had exactly 7 failures in a row before it recovered.
+  - Not fixed and not worked around. Root cause still unknown.
+- No other problems: no new dependencies were needed (`@types/node` wasn't required), and the install reported 0 vulnerabilities.
+
+## Decision (which library, why)
+
+**Proposed:** adopt this design for `src/main/core/` as is: the pure `step()` reducer, `nextDeadline`, and a thin `Switcher` with an injected `Scheduler`. Rules are tested without waiting real time, and all timing goes through one place. No library is needed. The open questions below should be settled in the design doc first, because some of them change rules.
+
+## Open questions
+
+Rules I had to interpret (current behaviour in brackets):
+
+- **(a)** Does an unlinked app cancel a pending candidate? [Yes, as specified.] Side effect: **Spotify.exe is unlinked**, so switching to Spotify to pick a song cancels a pending dwell. Should Spotify be neutral instead?
+- **(b)** The app starts while a linked app is already focused. [No special case: the wrapper feeds the current window first, and it plays after the 10 s enter dwell, not immediately.]
+- **(c)** Manual override vs. a pending candidate. [The override drops it. When the pause ends, a fresh dwell starts from the pause-end time, but only if the focused profile differs from the playing one.] A second override restarts the 300 s pause. `resumeAuto` when not paused is ignored.
+- **Locking the PC during a dwell:** `none`/`LockApp.exe` are neutral, so a dwell that started just before locking **finishes while the PC is locked**, and that profile starts playing on the lock screen. Linked to Spike A's open question about pausing on lock.
+- **Late deadlines:** a deadline that passed before the next input fires at its deadline time, during the next step. [Chosen so a delayed tick never loses a finished dwell.]
+- **Timestamps** are assumed never to go backwards. This isn't enforced; a system clock change could break it.
+- **"chill" profile:** the brief gives it no apps (and an empty profile is invalid), so the tests use only focus / gaming / productivity.
+- Should the intermittent Vitest failure be investigated now that it has happened in two spikes?
