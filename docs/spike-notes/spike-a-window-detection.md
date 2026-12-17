@@ -2,9 +2,13 @@
 
 ## Goal
 
+Answer one question: can we reliably detect, in real time, which desktop app is focused on Windows, from Node/TypeScript, with negligible CPU cost? Specifically (Q3 in the design doc): does detection work for games, fullscreen apps, elevated (admin) windows and system UI?
+
+Date: 2026-12-17. Environment: Node 22.19, npm 10.9, Windows 11.
+
 ## Library tried
 
-Both libraries sit behind the same `FocusWatcher` interface in `spikes/a-window-detection/`. Pick one with `npm start -- --lib paymo` (default) or `--lib get-windows`. Info below is from each library's README, typings and native source, checked 2026-12-17.
+Both libraries sit behind the same `FocusWatcher` interface in `spikes/a-window-detection/`. Pick one with `npm start -- --lib paymo` (default) or `--lib get-windows`. Info below is from each library's README, typings and native source, checked 2026-12-17. **Only paymo was tested by hand** (see Decision).
 
 ### @paymoapp/active-window 2.2.0 (`--lib paymo`)
 
@@ -33,16 +37,31 @@ Both libraries sit behind the same `FocusWatcher` interface in `spikes/a-window-
 
 ## Results
 
+Tested with `--lib paymo` only. Window titles are redacted where they contained personal information.
+
 | Scenario                               | Detected process name? | Title? | Latency/notes |
 | -------------------------------------- | ---------------------- | ------ | ------------- |
-| VS Code                                |                        |        |               |
-| Microsoft Teams                        |                        |        |               |
-| Chrome                                 |                        |        |               |
-| Spotify desktop app                    |                        |        |               |
-| Fullscreen/windowed game (e.g. Roblox) |                        |        |               |
-| Elevated (run-as-administrator) app    |                        |        |               |
-| Task Manager                           |                        |        |               |
-| Windows lock screen / desktop          |                        |        |               |
+| VS Code                                | Yes: `Code.exe` | Yes (file/workspace name) | Instant. Printed on every switch back. |
+| Microsoft Teams                        | Yes: `ms-teams.exe` | Yes (chat/user info, redacted) | `explorer.exe` taskbar flyout fires ~110 ms before Teams. |
+| Chrome                                 | Yes: `chrome.exe` | Yes: tab title + "- Google Chrome" | Title changes fire extra events. Tab-based matching is feasible for the stretch goal. |
+| Spotify desktop app                    | Yes: `Spotify.exe` | Yes: "Spotify Premium" when idle | Track-title behaviour while playing not captured. |
+| Fullscreen/windowed game (e.g. Roblox) | Yes: `RobloxPlayerBeta.exe` (windowed and fullscreen) | Yes: "Roblox" | Detected and switched cleanly. Roblox's fullscreen is borderless-style; exclusive-fullscreen games not tested. |
+| Task Manager                           | Yes: `Taskmgr.exe` | Yes: "Task Manager" | Instant. |
+| Windows lock screen / desktop          | Lock: `(no focused window)` → `LockApp.exe` → `explorer.exe` ("UnlockingWindow") → app | Yes | Desktop/Search/Alt-Tab show up as `explorer.exe` / `SearchHost.exe` (see below). |
+
+**CPU:** with the watcher idle, all three `node.exe` processes showed 00 CPU in Task Manager (Details tab).
+
+**Other observed windows:** `SystemSettings.exe` (Settings) and the Windows snipping tool were detected as normal apps.
+
+### System windows that steal focus briefly
+
+These fire for a fraction of a second during normal use and are not apps the user works in:
+
+- `explorer.exe` with title `""` and `"Task Switching"` (the Alt-Tab overlay). A single Alt-Tab fired about four events in ~100 ms.
+- `explorer.exe` with title `"TaskbarExtendedUIFlyout"`, which fires before every taskbar-initiated switch.
+- `explorer.exe` with title `"UnlockingWindow"` after the lock screen.
+- `SearchHost.exe` ("Search").
+- `LockApp.exe` and the `(no focused window)` state. The latter also appeared around what looks like a UAC prompt.
 
 ## Problems found
 
@@ -53,6 +72,34 @@ Setup (2026-12-17, Node 22.19, npm 10.9, Windows 11):
 - **Intermittent Vitest failure.** The first 7 runs of the spike's tests failed with `TypeError: Cannot read properties of undefined (reading 'config')` at the first `describe(...)`. After that, 16 runs in a row passed with no changes. Same shell, Node, npm and environment in failing and passing runs. Root cause not found. Suspect: Vitest loading two copies of itself (the repo root and this spike each have their own `vitest`). Revisit if it comes back.
 - npm installed **TypeScript 7** in the spike (the root project has TypeScript 6). Type check passes; noted in case of differences.
 
+Testing observations:
+
+- **Titles are noisy and private.** Notepad's title shows the first line typed, so one sentence produced about 11 events with the same PID. Window titles can contain document text, email addresses and chat names. Matching must use `processName` only, and titles must never be stored or logged by the real app.
+- **Titles can lag.** `cmd.exe` fired twice with different titles ~31 ms apart. Another reason not to treat title changes as focus changes.
+- **Short focus spells are normal.** Every test switch lasted 1–5 s, shorter than the 10 s enter dwell, so none would have triggered a playlist change. These logs make good fixtures for the state machine tests (Spike C).
+
 ## Decision (which library, why)
 
+**Use `@paymoapp/active-window` behind the `FocusWatcher` interface.**
+
+- Event-driven (`SetWinEventHook`), so no polling, and idle CPU measured at 00.
+- Detected every scenario tested: normal apps, a game in windowed and fullscreen mode, an elevated window, Task Manager and the lock screen.
+- Prebuilt binaries ship in the npm package. No install-time download and no C++ toolchain.
+- `get-windows` was **not tested by hand** (skipped for simplicity once paymo covered every requirement). Its drawbacks are the 500 ms polling, Node ≥ 22, an install-time binary download with a silent failure mode, and `undefined` results that are ambiguous. Keep it in the spike code as a documented fallback only.
+
+Consequences for the design doc:
+
+- **D3 confirmed:** match by `processName` (basename of `path`), never by title. Change detection compares process name only.
+- **D11 (new):** a built-in neutral list that never changes the current profile and never resets a dwell timer: `SearchHost.exe`; `explorer.exe` with title `""`, `"Task Switching"`, `"TaskbarExtendedUIFlyout"` or `"UnlockingWindow"`; `LockApp.exe`; and the `(no focused window)` state.
+- **Q3 resolved** for normal apps, borderless fullscreen games and elevated windows (pending the confirmation noted in the Results table).
+
 ## Open questions
+
+- Does paymo load and work **inside a packaged Electron app**? Check the `.node` unpacking from asar (`asarUnpack`), and check Electron's main process only.
+- Exclusive-fullscreen games (not just borderless) are untested.
+- What happens on sleep/resume, virtual desktop switches and multiple monitors?
+- What does Spotify's window title show while a track is playing, and how many events does that generate?
+- What is the CPU and memory cost of paymo's per-event icon generation over a long session?
+- Should the music **pause** when the PC locks, or keep playing? (Product decision for the design doc.)
+- Does `app.quit()` hang because paymo's watch thread isn't closed on `unsubscribe`?
+- Should the vitest duplication be fixed by hoisting a single Vitest to the root?
