@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { callCounts } from './call-counter.js';
 import {
   ACCOUNTS_URL,
   getClientId,
@@ -132,6 +133,7 @@ type TokenResponse = {
 
 /** POSTs a form to the token endpoint. Errors include Spotify's `error` code, never the tokens. */
 async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
+  callCounts.token++;
   const response = await fetch(`${ACCOUNTS_URL}/api/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
