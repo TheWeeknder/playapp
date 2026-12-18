@@ -1,20 +1,35 @@
 import { parseArgs } from 'node:util';
 import { callCounts } from './call-counter.js';
+import { devicesCommand } from './commands/devices.js';
 import { loginCommand } from './commands/login.js';
+import { pauseCommand } from './commands/pause.js';
+import { playCommand } from './commands/play.js';
+import { playlistsCommand } from './commands/playlists.js';
 import { refreshCommand } from './commands/refresh.js';
+import { stateCommand } from './commands/state.js';
+import { whoamiCommand } from './commands/whoami.js';
 
-// Usage: npm run spike -- <command> [args]
-const { positionals } = parseArgs({ allowPositionals: true, options: {} });
-const [command] = positionals;
+// Usage: npm run spike -- <command> [args] [--device <id>]
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { device: { type: 'string' } },
+});
+const [command, ...args] = positionals;
 
 const commands: Record<string, () => Promise<void>> = {
   login: loginCommand,
+  whoami: whoamiCommand,
+  playlists: playlistsCommand,
+  devices: devicesCommand,
+  state: stateCommand,
+  play: () => playCommand(args, values.device),
+  pause: () => pauseCommand(values.device),
   refresh: refreshCommand,
 };
 
 const run = command === undefined ? undefined : commands[command];
 if (run === undefined) {
-  console.error(`Usage: npm run spike -- <${Object.keys(commands).join('|')}>`);
+  console.error(`Usage: npm run spike -- <${Object.keys(commands).join('|')}> [args] [--device <id>]`);
   process.exit(1);
 }
 
