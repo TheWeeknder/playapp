@@ -1,0 +1,3 @@
+# Secrets for this spike: never commit.
+.env
+.tokens.json
