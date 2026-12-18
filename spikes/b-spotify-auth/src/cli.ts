@@ -9,17 +9,17 @@ import { refreshCommand } from './commands/refresh.js';
 import { stateCommand } from './commands/state.js';
 import { whoamiCommand } from './commands/whoami.js';
 
-// Usage: npm run spike -- <command> [args] [--device <id>]
+// Usage: npm run spike -- <command> [args] [--device <id>] [--limit <n>]
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { device: { type: 'string' } },
+  options: { device: { type: 'string' }, limit: { type: 'string' } },
 });
 const [command, ...args] = positionals;
 
 const commands: Record<string, () => Promise<void>> = {
   login: loginCommand,
   whoami: whoamiCommand,
-  playlists: playlistsCommand,
+  playlists: () => playlistsCommand(values.limit),
   devices: devicesCommand,
   state: stateCommand,
   play: () => playCommand(args, values.device),

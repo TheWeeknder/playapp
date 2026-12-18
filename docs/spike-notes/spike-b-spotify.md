@@ -45,8 +45,8 @@ Unit tests: **15 pass** (PKCE vector, verifier format, state check, error mappin
 
 | Endpoint | Worked? | Scope needed | Notes (status code, fields missing, quirks) |
 |---|---|---|---|
-| `GET /me` | to test | none listed | Documented fields: account_id, display_name, external_urls, href, id, images, type, uri. country/product/email/followers/explicit_content removed (Feb 2026). Record actual fields (test B). |
-| `GET /me/playlists` | to test | `playlist-read-private` | "Playlists owned or followed by the current user". limit max 50, offset max 100 000. Track count in `items.total` (`tracks` deprecated). Test C: own + followed, pagination. |
+| `GET /me` | **Yes** (2026-12-18) | none listed | Returned exactly the documented fields: id, account_id, display_name, images, uri, href, type, external_urls. **Missing: country, product, email, explicit_content, followers** (matches the Feb 2026 removal). 1 API call. |
+| `GET /me/playlists` | **Yes** (2026-12-18) | `playlist-read-private` | Own **and** followed playlists returned (35 own + 1 followed by another user). Track count present for every playlist (incl. a 0-track one). **`total` said 37 but only 36 items came back**: an unavailable (deleted) playlist counts in `total` but isn't returned (see test C). Pagination not exercised: fewer than 50 playlists. 2 API calls (`/me` + 1 page). |
 | `GET /me/player/devices` | to test | `user-read-playback-state` | Fields: id (nullable), is_active, is_restricted, name, type, volume_percent, … "Some device models are not supported and will not be listed." `is_restricted: true` means no Web API commands accepted. |
 | `GET /me/player` | to test | `user-read-playback-state` | 200 or **204** (204 not explained in docs; we treat it as "nothing playing"). Has is_playing, device, context (nullable), item, progress_ms, **timestamp** ("when playback state was last changed"), actions.disallows. Test F: is it enough to detect a manual pause/skip? |
 | `PUT /me/player/play` | to test | `user-modify-playback-state` | **Premium only.** Body `{ context_uri }`, optional `device_id` query ("If not supplied, the user's currently active device is the target"). Documented: 204/401/403/429. No-device (D/E), non-Premium (J), play-twice (H) to test. |
@@ -55,7 +55,12 @@ Unit tests: **15 pass** (PKCE vector, verifier format, state check, error mappin
 
 ### Manual test results
 
-To fill in from checklist A–K (exact errors, no personal data).
+Checklist A–K from the spike README (exact errors, no personal data). Owner account (Premium), Windows 11, 2026-12-18.
+
+- **A. Fresh login: passed.** Browser consent, callback on `127.0.0.1:8888`, state check and code exchange worked in **1 token request, 0 API calls**. Spotify granted exactly the 3 requested scopes. Access token valid 1 hour. `.tokens.json` created and gitignored (`git status --ignored`). The next command (`whoami`) worked without logging in again.
+- **B. whoami: passed, fields confirmed.** Present: `id, account_id, display_name, images, uri, href, type, external_urls`. Missing: `country, product, email, explicit_content, followers`. **Confirms the app can't tell Premium from Free via `/me`.**
+- **C. playlists: mostly passed.** 36 playlists listed: 35 owned, 1 followed but owned by someone else, so followed playlists **are** included. Every playlist had a track count. **`total` was 37 but 36 items came back** on one page with `next: null`. **Explained:** the Spotify app shows one entry as "This playlist is not available" (deleted, or a shared playlist its owner deleted), at the same position as the gap. Unavailable playlists count in `total` but aren't returned. **For playapp:** never rely on `total`; count the items; a linked playlist can disappear (handle it when `play` fails). Pagination wasn't exercised (36 < page size 50): rerun with `--limit 10`.
+- D–K: to test.
 
 ## Problems found
 

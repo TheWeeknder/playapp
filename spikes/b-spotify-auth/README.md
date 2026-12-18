@@ -23,7 +23,7 @@ copy .env.example .env      # then put your Client ID in .env
 ```sh
 npm run spike -- login                    # PKCE login in the browser, saves .tokens.json
 npm run spike -- whoami                   # GET /me, and which fields came back
-npm run spike -- playlists                # GET /me/playlists (all pages)
+npm run spike -- playlists [--limit <n>]  # GET /me/playlists (all pages; --limit 1-50 = page size)
 npm run spike -- devices                  # GET /me/player/devices
 npm run spike -- state                    # GET /me/player
 npm run spike -- play spotify:playlist:<id> [--device <id>]
