@@ -82,7 +82,11 @@ Checklist A–K from the spike README (exact errors, no personal data). Owner ac
   - **Manual `refresh`:** new access token, **refresh token unchanged** (not rotated this time), new expiry 1 hour later, 1 token request.
   - The 401 path of `spotifyFetch`, which unit tests don't cover, is now exercised.
   - Side note: a `login` while the old tokens were still valid replaced them without trouble (1 token request). The PC's time-zone setting differed from the wall clock by an hour. That doesn't matter, because expiry is stored as epoch ms.
-- J–K: to test.
+- **K. Account not on the allowlist: blocked on the first API call, not at login.** This used a separate Spotify Free test account that wasn't in User Management.
+  - **Login succeeded fully:** the account signed in, Spotify returned the callback page, the token exchange worked (1 token request) and all 3 scopes were granted.
+  - **Every API call then failed:** `whoami` and `playlists` each got **403** with the message *"The user is not registered for this application. Please check your settings on https://developer.spotify.com/dashboard."*, with no `reason` field. Mapped to `NotAllowlistedError` (1 call each, no retry).
+  - **For playapp:** a successful login doesn't mean the account can use the app. Call `GET /me` right after login and show "ask the app owner to add you" on this 403.
+- J: to test.
 
 ## Problems found
 
@@ -103,6 +107,6 @@ Checklist A–K from the spike README (exact errors, no personal data). Owner ac
   - No active device: a failed play (1) + `GET /me/player/devices` (1) + play with `device_id` (1) = **3** (confirmed in tests D/E). Listing devices first and always passing `device_id` makes every switch **2**.
   - Expired access token: **+1** (the 401) **+1 token request**. Refreshing before expiry would save the wasted 401 call. Confirmed in test I: 2 calls + 1 token request.
   - **Polling for manual override** dominates: one `GET /me/player` per poll, i.e. **360 calls/hour at one poll every 10 s**. Quotas are per developer account and unpublished, so the poll interval needs thought.
-- **What does a non-allowlisted user see** (consent screen, token exchange, or a 403 on the first call)? The docs don't say (test K).
+- ~~**What does a non-allowlisted user see** (consent screen, token exchange, or a 403 on the first call)?~~ **Answered (test K):** consent and token exchange succeed; the first API call gets a 403 "The user is not registered for this application".
 - ~~Does `play` with `--device` wake an **inactive** but listed device, or is a transfer (`PUT /me/player`) needed first?~~ **Answered (test E):** `device_id` alone wakes it; no transfer needed.
 - ~~Does playing the same `context_uri` again restart it or continue?~~ **Answered (test H): it restarts from the first track.** The playback layer must check state first (Spike C leaves resume-vs-restart to it).
