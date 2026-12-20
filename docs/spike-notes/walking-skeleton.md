@@ -12,7 +12,7 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
   - `npm start`: build, then `electron .`.
   - `npm run package`: `electron-builder --dir`, producing `out/win-unpacked/`.
 - **Tray app with no window:** a status line, plus "Sign in to Spotify", "Resume auto-switching" and "Quit". `src/preload` and `src/renderer` are empty.
-- **One hardcoded profile:** `focus` = `["Code.exe"]`, with Spike C's default timings (10 s enter, 60 s leave, 5 min override). `Spotify.exe` stays in the default `ignoredApps` (D13). The timestamp clamp (D14) was already in Spike C and tested.
+- **Profiles:** first one hardcoded profile, `focus` = `["Code.exe"]`. Since `a923a06` they're read from `skeleton.config.json` (see Config). With no config file, the mock uses that one profile. Spike C's default timings apply (10 s enter, 60 s leave, 5 min override). `Spotify.exe` stays in the default `ignoredApps` (D13). The timestamp clamp (D14) was already in Spike C and tested.
 - **Neutral windows (D11, extended in the cleanup):**
   - `ShellExperienceHost.exe` and `ShellHost.exe` join the built-in neutral set.
   - playapp's own process is passed in as `config.ownProcess` (`path.win32.basename(process.execPath)`: `electron.exe` in dev, `playapp.exe` packaged) and is always neutral.
@@ -48,9 +48,10 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
     - It re-encrypts when Electron reports `shouldReEncrypt`.
   - The access token is refreshed a minute before expiry, and once on a 401. `invalid_grant` signs the user out.
 - **Config:**
-  - `.env` (`SPOTIFY_CLIENT_ID`) and `skeleton.config.json` (`focusPlaylistUri`): both are gitignored and have committed examples.
+  - `.env` (`SPOTIFY_CLIENT_ID`) and `skeleton.config.json`: both are gitignored and have committed examples.
+  - `skeleton.config.json` is `{ "profiles": [{ "id", "apps", "playlist" }, ...] }` (since `a923a06`; before that, a single `focusPlaylistUri`, which is now rejected with a message showing the new shape). Errors name the profile. Duplicate ids and apps are rejected by `createConfig`.
   - They're read from the repo root in dev, and from `%APPDATA%\playapp` when packaged.
-  - `focusPlaylistUri` accepts:
+  - Each `playlist` accepts:
     - a playlist link (`https://open.spotify.com/playlist/<id>`, also with `intl-xx/`);
     - a `spotify:playlist:<id>` URI;
     - a bare ID.
@@ -60,7 +61,7 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
 
 ## Results
 
-**Automated:** 156 tests pass after the cleanup, and `tsc --noEmit`, `npm run lint` and `npm run build` are clean.
+**Automated:** 156 tests pass after the cleanup (160 after the several-profiles change, which replaced the 3 config-parsing tests with 7), and `tsc --noEmit`, `npm run lint` and `npm run build` are clean.
 - 66 core tests moved from Spike C.
 - 6 new `playResult` tests (5 in `play-result.test.ts`, 1 for the Switcher), plus random results in the property test.
 - 20 Spotify provider tests against a fake Spotify: one or more per rule, with call counts.
@@ -89,6 +90,19 @@ So existing sign-ins survive the switch. No token values were printed.
 | Spotify closed | `failed (spotifyNotOpen)` after **2 API calls** (player, empty device list). Tray showed "Spotify not open". |
 | **Packaged build** (`npm run package`) | paymo's `.node` files are in `resources/app.asar.unpacked` (`asarUnpack: ["**/*.node"]`). The packaged `playapp.exe` detected `Code.exe`, and the mock provider played exactly **10.0 s** later. |
 | **Quit (packaged)** | **Clean.** Tray → Quit logged `quitting`, and `tasklist` then found no `playapp.exe`. paymo's watch thread doesn't block quitting. |
+
+### Several profiles, manual test (2026-12-20)
+
+Two profiles: `focus` = `Code.exe` and `browse` = `msedge.exe`, each with its own playlist. Spotify was open, and the user was signed in.
+
+| Step | Result |
+|---|---|
+| VS Code focused | `play focus: ok` **10.8 s** after the focus event, 3 API calls. |
+| Edge focused while `focus` played | `play browse: ok` **60.6 s** later (the leave timer), 2 API calls. |
+| Music changed by hand in Spotify, then back to VS Code | `play focus: overridden` after **1 API call** (`GET /me/player` only, so no `play` was sent, as D16/D17 say). That result sets the tray status to "Paused by you". The 60 s count started at the first return to VS Code (10:34:17) and ended 60.4 s later. A visit to `Spotify.exe` (10:34:28) and two `explorer.exe` events in between didn't reset it, which confirms D11 and D13 in the real app. |
+| Resume (tray) | `play focus: ok` 10.5 s after VS Code was focused again, 2 API calls (`GET /me/player` + `play`; the override check is skipped after Resume). Opening the tray menu showed as `electron.exe`, playapp's own process, which is neutral. |
+
+The log has process names only.
 
 ## Problems found
 
@@ -141,9 +155,9 @@ The architecture holds end to end; keep it for v1.
 
 ## Open questions
 
-- **"Paused by you" is barely reachable with one profile and no polling.** Spotify is only checked when playapp switches. With just `focus`, it switches once; returning to VS Code doesn't play again. So the override check only runs after a failed play, and "Paused by you" and "Resume" weren't tested by hand. Options: more profiles (switches happen naturally), a cheap check on returning to a linked app, or accept it.
+- **The log doesn't record tray actions.** The Resume click wasn't logged, so its time in the manual test had to be inferred from the focus events. Log Sign in / Resume / Quit clicks?
 - **Vitest drive-letter problem:** the config fixes didn't work (see Problems found). Add a wrapper script for `npm test`, report it upstream, or keep running checks from `C:\…`?
 - **Retry after a failure:** the next linked focus event starts a new 10 s dwell. In a busy VS Code session that means a retry at most every ~10 s (2 calls each while Spotify is closed). Is a backoff needed?
 - **Packaged config:** the packaged app reads `.env` and `skeleton.config.json` from `%APPDATA%\playapp`. Where should the Client ID live in a real build? It isn't secret with PKCE, so it could ship with the app.
 - **Device choice:** the Computer device named like this PC, or else the only one. With several computers and none matching, it reports "Spotify not open". Fine for v1?
-- **Untested by hand:** Premium required, a non-allowlisted account, 429s, Resume after an override, and token refresh in the app. All are covered by unit tests with a fake Spotify.
+- **Untested by hand:** Premium required, a non-allowlisted account, 429s and token refresh in the app. ("Paused by you" and Resume were tested with two profiles; see Results.) All are covered by unit tests with a fake Spotify.
