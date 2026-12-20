@@ -27,13 +27,13 @@ app
     app.quit();
   });
 
-function main(): void {
+async function main(): Promise<void> {
   const dataDir = app.getPath('userData');
   logToFile(dataDir);
   // Dev: read the config from the repo root. Packaged: from the app's userData folder.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const settings = loadSettings(settingsDir);
-  const music = setupMusic(settings, dataDir);
+  const music = await setupMusic(settings, dataDir);
   log(`playapp starting (settings from ${settingsDir}, provider: ${music.provider.name})`);
 
   const config = createConfig({
@@ -77,7 +77,7 @@ function main(): void {
 type Music = { provider: MusicProvider; initialStatus: string; signIn: () => Promise<string> };
 
 /** Spotify when both the Client ID and the playlist are configured; otherwise the mock provider. */
-function setupMusic(settings: SkeletonSettings, dataDir: string): Music {
+async function setupMusic(settings: SkeletonSettings, dataDir: string): Promise<Music> {
   if (settings.clientId === null || settings.focusPlaylistUri === null) {
     return {
       provider: new MockProvider(log),
@@ -91,7 +91,7 @@ function setupMusic(settings: SkeletonSettings, dataDir: string): Music {
 
   const auth = new SpotifyAuth({
     clientId: settings.clientId,
-    store: new SafeStorageTokenStore(path.join(dataDir, 'spotify-tokens.bin')),
+    store: await SafeStorageTokenStore.open(path.join(dataDir, 'spotify-tokens.bin')),
     openUrl: (url) => shell.openExternal(url),
     fetch,
     scheduler: realScheduler,

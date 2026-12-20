@@ -8,6 +8,12 @@ describe('skeleton config', () => {
     );
   });
 
+  it('strips the ?si= part that Spotify share links add', () => {
+    expect(parseSkeletonConfig('{ "focusPlaylistUri": "spotify:playlist:abc123?si=22dc3cd9" }')).toBe(
+      'spotify:playlist:abc123',
+    );
+  });
+
   it('rejects a missing or malformed playlist URI', () => {
     expect(() => parseSkeletonConfig('{}')).toThrow(/focusPlaylistUri/);
     expect(() => parseSkeletonConfig('{ "focusPlaylistUri": "spotify:album:abc" }')).toThrow();

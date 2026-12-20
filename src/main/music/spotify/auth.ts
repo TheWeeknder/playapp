@@ -61,7 +61,7 @@ export class SpotifyAuth implements TokenSource {
       client_id: this.deps.clientId,
     });
     const tokens = this.toTokens(json, current.refreshToken);
-    this.deps.store.save(tokens);
+    await this.deps.store.save(tokens);
     return tokens.accessToken;
   }
 
@@ -101,7 +101,7 @@ export class SpotifyAuth implements TokenSource {
       client_id: this.deps.clientId,
       code_verifier: verifier,
     });
-    this.deps.store.save(this.toTokens(json));
+    await this.deps.store.save(this.toTokens(json));
   }
 
   /** Resolves with the authorization code once Spotify redirects back; checks `error` and `state`. */
@@ -148,7 +148,7 @@ export class SpotifyAuth implements TokenSource {
 
     if (!response.ok) {
       if (json.error === 'invalid_grant' && params['grant_type'] === 'refresh_token') {
-        this.deps.store.clear();
+        await this.deps.store.clear();
         throw new SignedOutError('Spotify rejected the saved sign-in (invalid_grant). Sign in again.');
       }
       throw new Error(`Token request failed: ${response.status} ${json.error ?? ''}`.trim());

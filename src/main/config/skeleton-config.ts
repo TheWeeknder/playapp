@@ -22,10 +22,14 @@ export function loadSettings(dir: string): SkeletonSettings {
   };
 }
 
-/** `{ "focusPlaylistUri": "spotify:playlist:<id>" }` -> the URI. */
+/**
+ * `{ "focusPlaylistUri": "spotify:playlist:<id>" }` -> the URI. A query part such as the `?si=...`
+ * that Spotify's Share links add is removed first.
+ */
 export function parseSkeletonConfig(json: string): string {
-  const value = (JSON.parse(json) as { focusPlaylistUri?: unknown }).focusPlaylistUri;
-  if (typeof value !== 'string' || !PLAYLIST_URI.test(value)) {
+  const raw = (JSON.parse(json) as { focusPlaylistUri?: unknown }).focusPlaylistUri;
+  const value = typeof raw === 'string' ? raw.trim().split('?')[0] : undefined;
+  if (value === undefined || !PLAYLIST_URI.test(value)) {
     throw new Error('skeleton.config.json: focusPlaylistUri must look like "spotify:playlist:<id>".');
   }
   return value;
