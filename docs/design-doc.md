@@ -1,1 +1,34 @@
-# playapp design doc (v0.2) - paste here
+# playapp design doc (v0.2)
+
+> The full v0.2 text was never pasted here. This file holds only the rows our conversations gave wording for (D13–D20, the spikes, Q1 and Q2). D1–D12 and the other sections are not recorded in this file.
+
+## Decisions
+
+| ID | Decision | Status |
+|---|---|---|
+| D13 | `Spotify.exe` is neutral: it is in `ignoredApps` by default, which behaves exactly like a neutral window. | Decided |
+| D14 | Clamp input timestamps to max(previous, current). | Decided |
+| D15 | Reactive Premium detection: the app can't tell Premium from Free in advance, so it learns it from a 403 `PREMIUM_REQUIRED` on `play` and tells the user that playback needs Premium. | Decided |
+| D16 | Pre-switch `GET /me/player`: if `context.uri` is already the target, don't send `play`. Never restart what's already playing. | Decided |
+| D17 | Manual override detection via `is_playing` + `context.uri`, only after playapp has started a playlist this session. | Decided |
+| D18 | Play with `device_id` when no device is active: list devices and play on the computer's device. An empty list means "open Spotify". | Decided |
+| D19 | Tolerant 2xx and 403 handling: treat any 2xx as success without parsing the body, and treat `403 Restriction violated` as "not allowed in the current state". | Decided |
+| D20 | `GET /me` allowlist check after login: a 403 "not registered" means the account isn't on the app's allowlist. | Decided |
+
+## Spikes
+
+| Spike | Question | Status |
+|---|---|---|
+| A | Window detection | Done ([notes](spike-notes/spike-a-window-detection.md)) |
+| B | Spotify auth and playback (Q1, Q2) | Done ([notes](spike-notes/spike-b-spotify.md)) |
+| C | State machine | Done ([notes](spike-notes/spike-c-state-machine.md)) |
+
+## Resolved questions
+
+- **Q1.** Which Spotify Web API endpoints actually work for a new Development Mode / "Personal tier" app owned by a Premium account: listing my playlists, reading playback state, starting playback?
+  **Resolved (Spike B):** every one playapp needs. `GET /me`, `GET /me/playlists`, `GET /me/player/devices`, `GET /me/player`, `PUT /me/player/play`, `PUT /me/player/pause` and token refresh all worked (owner on Premium).
+- **Q2.** What happens when there is no active Spotify device, and what happens for a non-Premium user?
+  **Resolved (Spike B):**
+  - Spotify closed: the device list is empty, and `play` fails with 404 `NO_ACTIVE_DEVICE`.
+  - Spotify open but idle: the same 404 without `device_id`, but `play` with the device's id starts playback (D18).
+  - Non-Premium: login and every read work. `play` fails with 403 `PREMIUM_REQUIRED`, and nothing can be detected up front (D15).
