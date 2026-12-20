@@ -61,9 +61,14 @@ async function main(): Promise<void> {
   });
 
   tray = createTray({
-    onSignIn: () => void music.signIn().then((text) => tray?.setStatus(text)),
+    onSignIn: () => {
+      log('tray: sign in');
+      void music.signIn().then((text) => tray?.setStatus(text));
+    },
     onResume: () => {
-      if (player.resume()) switcher.resumeAuto();
+      const resumed = player.resume();
+      log(`tray: resume${resumed ? '' : ' (nothing to resume)'}`);
+      if (resumed) switcher.resumeAuto();
     },
     onQuit: () => {
       log('quitting');

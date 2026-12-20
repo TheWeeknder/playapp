@@ -123,6 +123,7 @@ The log has process names only.
   - **The sync `safeStorage` functions are deprecated in Electron 45**, and the app printed warnings. It now uses the async versions (`de2bb1b`; tests and real check in `113d832`).
   - **Spotify Share links include `?si=...`**, which the config check rejected, so the app refused to start. Links, URIs and bare IDs are all accepted now (`3555781`).
   - **Windows shell windows take focus when the tray is used:** `ShellExperienceHost.exe` and `ShellHost.exe` (tray overflow and notification area), plus `electron.exe` (`playapp.exe` packaged) when the tray menu opens. They counted as unlinked apps and would cancel a dwell. They're neutral now (`80893d2`).
+- **Tray clicks weren't logged**, so the Resume time in the several-profiles test had to be inferred. Now Sign in logs `tray: sign in`, Resume logs `tray: resume` (or `tray: resume (nothing to resume)`), and Quit already logged `quitting`.
 - **ESM gotcha for later Electron scripts:** a top-level `await app.whenReady()` in an ESM main file never resolves, because Electron fires "ready" only after the entry module has finished loading. The token check script hung until it used `app.whenReady().then(...)`. playapp's `index.ts` already does it that way.
 - **`npm audit`: 13 vulnerabilities (12 moderate, 1 high)**, all under `electron-builder@26.18.0` (a dev dependency). They're in build tools only; none is in the shipped app. **Not fixed** (checked 2026-12-20):
   - **High:** `tar` ≤8.0.1 (path-escape and denial-of-service advisories), used by `app-builder-lib` and `@electron/rebuild` → `node-gyp`.
@@ -155,7 +156,6 @@ The architecture holds end to end; keep it for v1.
 
 ## Open questions
 
-- **The log doesn't record tray actions.** The Resume click wasn't logged, so its time in the manual test had to be inferred from the focus events. Log Sign in / Resume / Quit clicks?
 - **Vitest drive-letter problem:** the config fixes didn't work (see Problems found). Add a wrapper script for `npm test`, report it upstream, or keep running checks from `C:\…`?
 - **Retry after a failure:** the next linked focus event starts a new 10 s dwell. In a busy VS Code session that means a retry at most every ~10 s (2 calls each while Spotify is closed). Is a backoff needed?
 - **Packaged config:** the packaged app reads `.env` and `skeleton.config.json` from `%APPDATA%\playapp`. Where should the Client ID live in a real build? It isn't secret with PKCE, so it could ship with the app.
