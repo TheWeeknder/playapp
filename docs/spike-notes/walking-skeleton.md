@@ -78,7 +78,23 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
 - **Electron 45 deprecates the sync `safeStorage` functions** (`isEncryptionAvailable`, `encryptString`, `decryptString`) and prints a warning. They still work. Move to the async versions.
 - **Spotify share links include `?si=...`**, which the config check rejects ("must look like spotify:playlist:<id>"). The app refuses to start until it's removed.
 - **Windows shell windows take focus when the tray is used:** `ShellExperienceHost.exe` and `ShellHost.exe` (tray overflow and notification area), plus `electron.exe` (or `playapp.exe` when packaged) when the tray menu opens. None is on the neutral list. They count as unlinked apps, so they would cancel a dwell that's counting down.
-- **`npm audit`: 13 vulnerabilities (12 moderate, 1 high)**, all from electron-builder's dependencies, mostly `tar`. They're in build tools only, nothing in the shipped app. Not fixed.
+- **`npm audit`: 13 vulnerabilities (12 moderate, 1 high)**, all under `electron-builder@26.18.0` (a dev dependency). They're in build tools only; none is in the shipped app. **Not fixed** (checked 2026-12-20):
+  - **High:** `tar` ≤8.0.1 (path-escape and denial-of-service advisories), used by `app-builder-lib` and `@electron/rebuild` → `node-gyp`.
+  - **Moderate:**
+    - `@electron/asar` 3.2.1–4.3.1 (via `glob`);
+    - `@electron/universal` ≤3.0.3;
+    - `app-builder-lib`, `dmg-builder`, `electron-builder` and `electron-builder-squirrel-windows` (the 26.x chain);
+    - `electron-winstaller` (via `@electron/asar` and `temp`);
+    - `glob` ≤14.0.5;
+    - `minimatch` 7.0.0–11.0.7;
+    - `rimraf` (via `glob`);
+    - `semver` 7.0.0–7.8.5;
+    - `temp` (via `rimraf`).
+  - **What would fix them:** no stable electron-builder release does. `latest` 26.18.0 and the `v26` tag 26.18.1 are both in the affected range.
+    - **`electron-builder@27.0.0-alpha.18`** (the `next` tag, a pre-release) is the first version whose `app-builder-lib` moves to `tar ^8.0.2`, `@electron/asar ^4.3.2`, `@electron/universal ^3.0.6`, `minimatch ^11.0.1` and `semver ~7.8.6`.
+  - **What the npm commands would do:**
+    - `npm audit fix` (non-forced, dry run only) would move the chain to 26.18.1, which still pins `tar ^7.5.7`, `@electron/asar 3.4.1`, `semver ~7.7.3` and `minimatch ^10.2.5`, so the findings would remain.
+    - `npm audit fix --force` would **downgrade** electron-builder to 24.13.3. Not used.
 - **Electron 45's npm package doesn't download its binary during `npm install`.** It downloaded on first use, which worked, but an offline machine would fail at that point.
 - **Pressing Ctrl+C** in the terminal that started the app stops it without going through Quit. That's expected, but it confused the first quit test.
 
@@ -99,4 +115,4 @@ The architecture holds end to end; keep it for v1.
 - **Packaged config:** the packaged app reads `.env` and `skeleton.config.json` from `%APPDATA%\playapp`. Where should the Client ID live in a real build? It isn't secret with PKCE, so it could ship with the app.
 - **Device choice:** the Computer device named like this PC, or else the only one. With several computers and none matching, it reports "Spotify not open". Fine for v1?
 - **Untested by hand:** Premium required, a non-allowlisted account, 429s, Resume after an override, and token refresh in the app. All are covered by unit tests with a fake Spotify.
-- `npm audit fix` for the electron-builder chain: when, and with what risk?
+- **npm audit:** move to `electron-builder@27.0.0-alpha.18` (a pre-release) now, or wait for a stable 27.x? It only affects building, not the shipped app. Not applied without a decision.
