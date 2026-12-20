@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   log(`playapp starting (settings from ${settingsDir}, provider: ${music.provider.name})`);
 
   const config = createConfig({
-    profiles: [{ id: 'focus', playlistId: settings.focusPlaylistUri ?? 'mock:focus', apps: ['Code.exe'] }],
+    profiles: settings.profiles ?? [{ id: 'focus', playlistId: 'mock:focus', apps: ['Code.exe'] }],
     // electron.exe in dev, playapp.exe packaged: its tray menu takes focus and must not cancel a dwell.
     ownProcess: path.win32.basename(process.execPath),
   });
@@ -80,7 +80,7 @@ type Music = { provider: MusicProvider; initialStatus: string; signIn: () => Pro
 
 /** Spotify when both the Client ID and the playlist are configured; otherwise the mock provider. */
 async function setupMusic(settings: SkeletonSettings, dataDir: string): Promise<Music> {
-  if (settings.clientId === null || settings.focusPlaylistUri === null) {
+  if (settings.clientId === null || settings.profiles === null) {
     return {
       provider: new MockProvider(log),
       initialStatus: 'Idle (mock: no Spotify config)',

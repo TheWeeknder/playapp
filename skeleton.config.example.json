@@ -1,3 +1,10 @@
 {
-  "focusPlaylistUri": "spotify:playlist:your-playlist-id"
+  "profiles": [
+    { "id": "focus", "apps": ["Code.exe"], "playlist": "spotify:playlist:your-playlist-id" },
+    {
+      "id": "browse",
+      "apps": ["firefox.exe", "chrome.exe"],
+      "playlist": "spotify:playlist:another-playlist-id"
+    }
+  ]
 }
