@@ -1,6 +1,6 @@
 import { hostname } from 'node:os';
 import path from 'node:path';
-import { app, shell } from 'electron';
+import { app, safeStorage, shell } from 'electron';
 import { loadSettings, type SkeletonSettings } from './config/skeleton-config.js';
 import { createConfig } from './core/config.js';
 import { Switcher } from './core/switcher.js';
@@ -93,7 +93,11 @@ async function setupMusic(settings: SkeletonSettings, dataDir: string): Promise<
 
   const auth = new SpotifyAuth({
     clientId: settings.clientId,
-    store: await SafeStorageTokenStore.open(path.join(dataDir, 'spotify-tokens.bin')),
+    store: await SafeStorageTokenStore.open(path.join(dataDir, 'spotify-tokens.bin'), {
+      isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
+      encrypt: (text) => safeStorage.encryptStringAsync(text),
+      decrypt: (data) => safeStorage.decryptStringAsync(data),
+    }),
     openUrl: (url) => shell.openExternal(url),
     fetch,
     scheduler: realScheduler,
