@@ -13,6 +13,11 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
   - `npm run package`: `electron-builder --dir`, producing `out/win-unpacked/`.
 - **Tray app with no window:** a status line, plus "Sign in to Spotify", "Resume auto-switching" and "Quit". `src/preload` and `src/renderer` are empty.
 - **One hardcoded profile:** `focus` = `["Code.exe"]`, with Spike C's default timings (10 s enter, 60 s leave, 5 min override). `Spotify.exe` stays in the default `ignoredApps` (D13). The timestamp clamp (D14) was already in Spike C and tested.
+- **Neutral windows (D11, extended in the cleanup):**
+  - `ShellExperienceHost.exe` and `ShellHost.exe` join the built-in neutral set.
+  - playapp's own process is passed in as `config.ownProcess` (`path.win32.basename(process.execPath)`: `electron.exe` in dev, `playapp.exe` packaged) and is always neutral.
+  - So opening the tray or its menu never cancels a dwell, and `electron.exe` isn't neutral in the packaged build.
+  - A profile can't contain playapp's own process.
 - **Data flow:**
   1. paymo reports a focus change; the Switcher passes it to `step()`.
   2. `step()` emits a play effect.
@@ -37,22 +42,41 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
   - Any 2xx is success; PUT bodies are never parsed.
 - **Auth:**
   - PKCE on `127.0.0.1`, any free port, `/callback`; the browser opens with `shell.openExternal`.
-  - Tokens are encrypted with `safeStorage` in `userData/spotify-tokens.bin`.
+  - Tokens are encrypted with `safeStorage`'s **async** functions in `userData/spotify-tokens.bin`.
+    - The store takes the encryption as a small `SecretBox`, so it's tested without Electron.
+    - It decrypts once at startup and keeps the tokens in memory.
+    - It re-encrypts when Electron reports `shouldReEncrypt`.
   - The access token is refreshed a minute before expiry, and once on a 401. `invalid_grant` signs the user out.
 - **Config:**
   - `.env` (`SPOTIFY_CLIENT_ID`) and `skeleton.config.json` (`focusPlaylistUri`): both are gitignored and have committed examples.
   - They're read from the repo root in dev, and from `%APPDATA%\playapp` when packaged.
+  - `focusPlaylistUri` accepts:
+    - a playlist link (`https://open.spotify.com/playlist/<id>`, also with `intl-xx/`);
+    - a `spotify:playlist:<id>` URI;
+    - a bare ID.
+  - Anything from `?` or `#` (e.g. `?si=`) is dropped, and the value is normalised to a URI. The ID must be exactly 22 base-62 characters; anything else stops startup with a message listing the accepted forms.
   - If either is missing, the mock provider is used.
 - **Logging:** to the console and to `%APPDATA%\playapp\playapp.log`. Logs contain process names only, never window titles or tokens.
 
 ## Results
 
-**Automated:** 119 tests pass, and `tsc --noEmit`, `npm run lint` and `npm run build` are clean.
+**Automated:** 156 tests pass after the cleanup, and `tsc --noEmit`, `npm run lint` and `npm run build` are clean.
 - 66 core tests moved from Spike C.
 - 6 new `playResult` tests (5 in `play-result.test.ts`, 1 for the Switcher), plus random results in the property test.
 - 20 Spotify provider tests against a fake Spotify: one or more per rule, with call counts.
 - Spike B's error and PKCE tests.
 - Tests for the play controller, config parsing and the process-name helper.
+- **Cleanup additions (+36 net; one older config test was folded into the new ones):**
+  - **9 neutral-window and config tests**, including the real tray sequence from the logs (Code → ShellExperienceHost → own process → ShellHost → Code), which still plays at exactly 10 000 ms.
+  - **6 token-store tests** with a fake `SecretBox`.
+  - **22 playlist-input tests** (9 accepted forms, 13 rejected).
+
+**Token storage check (cleanup):** your real `spotify-tokens.bin` was written by the old sync `encryptString` at sign-in. A throwaway Electron script opened it with the new async store, using the same `userData` folder as playapp. Result:
+- signed in: yes;
+- has a refresh token: yes;
+- re-encrypted: no.
+
+So existing sign-ins survive the switch. No token values were printed.
 
 **Manual (2026-12-20):**
 
@@ -68,16 +92,20 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
 
 ## Problems found
 
-- **The intermittent Vitest error appeared twice:** `TypeError: Cannot read properties of undefined (reading 'config')`, in every test file before any test ran.
-  - Each time, the brief's diagnostics showed the same thing:
-    - `cwd` was the repo root.
-    - `npm ls vitest --all` showed a single `vitest@5.1.2`.
-    - `where.exe vitest` found no global Vitest.
-  - Each time, **1 re-run** fixed it. Both times it was the first run right after new test files were added; other runs after new files passed.
-  - So a duplicate root Vitest is ruled out as the cause. Root cause still unknown.
-- **Electron 45 deprecates the sync `safeStorage` functions** (`isEncryptionAvailable`, `encryptString`, `decryptString`) and prints a warning. They still work. Move to the async versions.
-- **Spotify share links include `?si=...`**, which the config check rejects ("must look like spotify:playlist:<id>"). The app refuses to start until it's removed.
-- **Windows shell windows take focus when the tray is used:** `ShellExperienceHost.exe` and `ShellHost.exe` (tray overflow and notification area), plus `electron.exe` (or `playapp.exe` when packaged) when the tray menu opens. None is on the neutral list. They count as unlinked apps, so they would cancel a dwell that's counting down.
+- **The intermittent Vitest error, root cause found: the drive-letter case of the working directory.** The error is `TypeError: Cannot read properties of undefined (reading 'config')`, in every test file before any test ran.
+  - It appeared 3 times in this work. Each time, the brief's diagnostics showed:
+    - the repo root as `cwd`;
+    - a single `vitest@5.1.2` in `npm ls vitest --all`;
+    - no global Vitest from `where.exe vitest`.
+  - The third time, `cwd` printed as **`c:\…`** instead of `C:\…`.
+  - **Reproduction:** `npm test` started with `cwd` exactly `c:\JP\Developer\PERSONAL\playapp` failed **3 of 3** runs. With `C:\JP\Developer\PERSONAL\playapp` it passed **3 of 3** (120/120).
+  - Terminals started by VS Code often get the lowercase drive letter. That explains why it looked intermittent, and the 7-run streaks in Spikes A and C.
+  - Workaround used: run the checks from `C:\…` (PowerShell normalises it). Not fixed in the repo.
+- **Fixed in the cleanup:**
+  - **The sync `safeStorage` functions are deprecated in Electron 45**, and the app printed warnings. It now uses the async versions (`de2bb1b`; tests and real check in `113d832`).
+  - **Spotify Share links include `?si=...`**, which the config check rejected, so the app refused to start. Links, URIs and bare IDs are all accepted now (`3555781`).
+  - **Windows shell windows take focus when the tray is used:** `ShellExperienceHost.exe` and `ShellHost.exe` (tray overflow and notification area), plus `electron.exe` (`playapp.exe` packaged) when the tray menu opens. They counted as unlinked apps and would cancel a dwell. They're neutral now (`80893d2`).
+- **ESM gotcha for later Electron scripts:** a top-level `await app.whenReady()` in an ESM main file never resolves, because Electron fires "ready" only after the entry module has finished loading. The token check script hung until it used `app.whenReady().then(...)`. playapp's `index.ts` already does it that way.
 - **`npm audit`: 13 vulnerabilities (12 moderate, 1 high)**, all under `electron-builder@26.18.0` (a dev dependency). They're in build tools only; none is in the shipped app. **Not fixed** (checked 2026-12-20):
   - **High:** `tar` ≤8.0.1 (path-escape and denial-of-service advisories), used by `app-builder-lib` and `@electron/rebuild` → `node-gyp`.
   - **Moderate:**
@@ -103,15 +131,14 @@ Date: 2026-12-20. Windows 11, Node 22.19, Electron 45.8.2.
 The architecture holds end to end; keep it for v1.
 - Plain `tsc` + electron-builder is enough.
 - paymo works in a packaged app with `asarUnpack: ["**/*.node"]` and quits cleanly, which answers Spike A's two open questions.
-- The `playResult` input is the only change to Spike C's core.
+- Spike C's core changed in only two ways: the `playResult` input, and (in the cleanup) the extra neutral windows plus `ownProcess`.
 - The Spotify rules from Spike B fit within the call budget: 1–3 calls per switch, and no polling.
 
 ## Open questions
 
 - **"Paused by you" is barely reachable with one profile and no polling.** Spotify is only checked when playapp switches. With just `focus`, it switches once; returning to VS Code doesn't play again. So the override check only runs after a failed play, and "Paused by you" and "Resume" weren't tested by hand. Options: more profiles (switches happen naturally), a cheap check on returning to a linked app, or accept it.
-- **Add to the neutral list?** `ShellExperienceHost.exe`, `ShellHost.exe` and playapp's own process. This is a core rule change, so it needs a decision first.
+- **Fix the Vitest drive-letter problem in the repo?** For example, normalise the drive letter before starting Vitest, or report it upstream. Until then, run `npm test` from `C:\…`.
 - **Retry after a failure:** the next linked focus event starts a new 10 s dwell. In a busy VS Code session that means a retry at most every ~10 s (2 calls each while Spotify is closed). Is a backoff needed?
-- **Strip `?si=`** from playlist URIs automatically?
 - **Packaged config:** the packaged app reads `.env` and `skeleton.config.json` from `%APPDATA%\playapp`. Where should the Client ID live in a real build? It isn't secret with PKCE, so it could ship with the app.
 - **Device choice:** the Computer device named like this PC, or else the only one. With several computers and none matching, it reports "Spotify not open". Fine for v1?
 - **Untested by hand:** Premium required, a non-allowlisted account, 429s, Resume after an override, and token refresh in the app. All are covered by unit tests with a fake Spotify.
