@@ -29,14 +29,14 @@ Date: 2026-12-18. Code: `spikes/b-spotify-auth/` (CLI, Node 22 + TypeScript + ts
 
 ## Results
 
-Unit tests: **15 pass** (PKCE vector, verifier format, state check, error mapping incl. non-JSON bodies). `tsc --noEmit` (strict) is clean. Everything that needs a real account is **to test** (checklist A–K in the spike README).
+Unit tests: **15 pass** (PKCE vector, verifier format, state check, error mapping incl. non-JSON bodies). `tsc --noEmit` (strict) is clean. Manual checklist A–K (spike README) done 2026-12-18 to 2026-12-20; results below.
 
 ### What Spotify's current docs say (affects the brief)
 
 - **"Development Mode" is now the "Personal tier"** (Dec 2026). The app owner plus up to 5 users added in User Management. "The app owner needs Spotify Premium."
 - **`GET /me` no longer returns `country`, `product`, `email`, `followers` or `explicit_content`** (removed Feb 2026, not restored as of Dec 2026). `account_id` was added in May 2026. **We can't read "premium/free" up front**: non-Premium only shows up when a player command fails.
 - **Playlists:** the playlist `tracks` field is deprecated ("Use `items` instead"), so the track count is `items.total`. `GET /users/{id}/playlists` was removed (Feb 2026), and we don't use it.
-- **Player error reasons** `NO_ACTIVE_DEVICE` and `PREMIUM_REQUIRED` are **not listed anywhere in the current docs**. Start/Resume and Pause document only 204/401/403/429. Our mapping is an expectation that tests D and J must confirm.
+- **Player error reasons** `NO_ACTIVE_DEVICE` and `PREMIUM_REQUIRED` are **not listed anywhere in the current docs**. Start/Resume and Pause document only 204/401/403/429. Our mapping was an expectation; **tests D and J confirmed Spotify still sends both reasons** (404 `NO_ACTIVE_DEVICE`, 403 `PREMIUM_REQUIRED`).
 - **Rate limits:** window and limits "are not published and are subject to change". A plain 429 means rate limit; `reason: QUOTA_EXCEEDED` means quota. Since July 2026, Personal-tier quotas are counted **per developer account**, shared across all of the developer's apps.
 - **Endpoint restrictions for new apps:** the Feb 2026 blog said newly created Development Mode apps get "a smaller set of supported endpoints". The Dec 2026 changelog restored some endpoints for Personal. No current page says which endpoints a new Personal app gets. **Q1 can only be answered by testing.**
 - Player docs: "The order of execution is not guaranteed when you use this API with other Player API endpoints."
@@ -48,8 +48,8 @@ Unit tests: **15 pass** (PKCE vector, verifier format, state check, error mappin
 | `GET /me` | **Yes** (2026-12-18) | none listed | Returned exactly the documented fields: id, account_id, display_name, images, uri, href, type, external_urls. **Missing: country, product, email, explicit_content, followers** (matches the Feb 2026 removal). 1 API call. |
 | `GET /me/playlists` | **Yes** (2026-12-18) | `playlist-read-private` | Own **and** followed playlists returned (35 own + 1 followed by another user). Track count present for every playlist (incl. a 0-track one). **`total` said 37 but only 36 items came back**: an unavailable (deleted) playlist counts in `total` but isn't returned (see test C). 2 API calls at page size 50 (`/me` + 1 page). Pagination with `--limit 10`: 4 pages, no duplicates, `next: null` on the last; 5 API calls. |
 | `GET /me/player/devices` | **Yes** (2026-12-18) | `user-read-playback-state` | Spotify running: the computer listed as `ACTIVE`. Spotify quit: empty list (test D). Fields: id (nullable), is_active, is_restricted, name, type, volume_percent, … "Some device models are not supported and will not be listed." `is_restricted: true` means no Web API commands accepted. |
-| `GET /me/player` | **Yes** (2026-12-18) | `user-read-playback-state` | While playing: 200 with is_playing, device, playlist context, track, progress_ms, timestamp, shuffle/repeat and disallows all present (test E). Hours later, with no playback session: **204**, no body. 200 or **204** (204 not explained in docs; we treat it as "nothing playing"). Has is_playing, device, context (nullable), item, progress_ms, **timestamp** ("when playback state was last changed"), actions.disallows. Test F: is it enough to detect a manual pause/skip? |
-| `PUT /me/player/play` | **Yes** (2026-12-18, Premium owner) | `user-modify-playback-state` | **Premium only.** Body `{ context_uri }`, optional `device_id` query ("If not supplied, the user's currently active device is the target"). Documented: 204/401/403/429. No device (D): **404, reason `NO_ACTIVE_DEVICE`** (undocumented). Idle device, no `device_id` (E): same 404. `device_id` on an inactive device (E): **works**, playback starts. Non-Premium (J), Switch while playing (G): immediate. Same `context_uri` again (H): **restarts the playlist**. |
+| `GET /me/player` | **Yes** (2026-12-18) | `user-read-playback-state` | While playing: 200 with is_playing, device, playlist context, track, progress_ms, timestamp, shuffle/repeat and disallows all present (test E). Hours later, with no playback session: **204**, no body. 200 or **204** (204 not explained in docs; we treat it as "nothing playing"). Has is_playing, device, context (nullable), item, progress_ms, **timestamp** ("when playback state was last changed"), actions.disallows. Test F: `timestamp` changed on every manual pause, play and skip. |
+| `PUT /me/player/play` | **Yes** (2026-12-18, Premium owner) | `user-modify-playback-state` | **Premium only.** Body `{ context_uri }`, optional `device_id` query ("If not supplied, the user's currently active device is the target"). Documented: 204/401/403/429. No device (D): **404, reason `NO_ACTIVE_DEVICE`** (undocumented). Idle device, no `device_id` (E): same 404. `device_id` on an inactive device (E): **works**, playback starts. Switch while playing (G): immediate. Same `context_uri` again (H): **restarts the playlist**. Free account (J): **403, reason `PREMIUM_REQUIRED`** (undocumented). |
 | `PUT /me/player/pause` | **Yes** (2026-12-18, Premium owner) | `user-modify-playback-state` | Premium only. Documented 204/401/403/429. While playing: accepted, but with a **plain-text body** instead of an empty 204. While already paused (most likely): **403 "Restriction violated"**, with no reason field. |
 | Token refresh (`POST /api/token`) | **Yes** (2026-12-18) | n/a | PKCE: `client_id` in body, no secret. Refresh token may rotate (we save the new one). 180-day lifetime. Test I: automatic refresh on 401 and manual refresh both worked; the refresh token was not rotated. |
 
@@ -86,7 +86,12 @@ Checklist A–K from the spike README (exact errors, no personal data). Owner ac
   - **Login succeeded fully:** the account signed in, Spotify returned the callback page, the token exchange worked (1 token request) and all 3 scopes were granted.
   - **Every API call then failed:** `whoami` and `playlists` each got **403** with the message *"The user is not registered for this application. Please check your settings on https://developer.spotify.com/dashboard."*, with no `reason` field. Mapped to `NotAllowlistedError` (1 call each, no retry).
   - **For playapp:** a successful login doesn't mean the account can use the app. Call `GET /me` right after login and show "ask the app owner to add you" on this 403.
-- J: to test.
+- **J. Allowlisted Spotify Free account: passed. Reading works; playback needs Premium.** Same test account as K, now added in User Management (dashboard showed 1/5).
+  - After a fresh `login`, **`whoami` worked**: the same field set as the owner, so nothing shows the account is Free. `playlists` listed its 1 playlist (2 calls). So the 403 from K went away within minutes of adding the account.
+  - `devices` listed the computer as `inactive` with **the same device id the owner account saw**, so the id seems to belong to the Spotify install, not the account.
+  - **`play --device <id>` with its own playlist failed with 403, reason `PREMIUM_REQUIRED`**, mapped to `PremiumRequiredError` (1 call, no retry). `state` afterwards: 204, nothing playing. **So this undocumented reason is still sent too.**
+  - **For playapp:** a Free account can log in and read playlists, devices and state. It only finds out it needs Premium on the first `play`. The app should show "Spotify Premium is needed for playback" on that error.
+  - Adding the account first failed in the dashboard with "permission denied". This was most likely because the browser was still signed in to Spotify as the test account from K; it worked on a later attempt.
 
 ## Problems found
 
@@ -96,7 +101,23 @@ Checklist A–K from the spike README (exact errors, no personal data). Owner ac
 
 ## Decision (which library, why)
 
-**Pending the manual tests.** Already settled by the docs and this spike: no library is needed. Built-in `fetch` + `node:http` + `node:crypto` cover PKCE, the loopback callback and the API calls (about 600 lines including comments and the eight CLI commands). Use PKCE with a loopback redirect on `127.0.0.1` (a dynamic port is allowed), and store tokens with `safeStorage` in the real app.
+**No library.** Built-in `fetch` + `node:http` + `node:crypto` cover PKCE, the loopback callback and the API calls (about 600 lines including comments and the eight CLI commands). Use PKCE with a loopback redirect on `127.0.0.1` (a dynamic port is allowed), and store tokens with `safeStorage` in the real app.
+
+**Q1, which endpoints work for a new Personal-tier app:** every one playapp needs. `GET /me`, `GET /me/playlists`, `GET /me/player/devices`, `GET /me/player`, `PUT /me/player/play`, `PUT /me/player/pause` and token refresh all worked (owner on Premium).
+
+**Q2, no device and non-Premium:**
+- **Spotify closed:** the device list is empty, and `play` fails with 404 `NO_ACTIVE_DEVICE`.
+- **Spotify open but idle:** the same 404 without `device_id`, but **`play` with the device's id starts playback**, with no manual press needed.
+- **Non-Premium:** login and every read work. `play` fails with 403 `PREMIUM_REQUIRED`, and nothing can be detected up front.
+
+**Rules for playapp's Spotify layer** (from the tests):
+1. After login, call `GET /me`. A 403 "not registered" means the account isn't on the allowlist (K).
+2. Before switching, read `GET /me/player`. If `context.uri` is already the target, don't send `play`, or it restarts (H).
+3. With no active device, list devices and `play` with the computer's `device_id` (E). An empty list means "open Spotify" (D).
+4. On 403 `PREMIUM_REQUIRED`, tell the user that playback needs Premium (J).
+5. Don't rely only on the undocumented reasons: also treat an empty device list as no device. Treat any 2xx as success without parsing the body, since pause returned plain text. Treat `403 Restriction violated` as "not allowed in the current state", and check `actions.disallows` first.
+6. Detect manual changes by polling `GET /me/player` and comparing `timestamp`. Store the new value after each of playapp's own commands (F).
+7. Don't trust a playlist's `total`, and expect a linked playlist to disappear (C).
 
 ## Open questions
 
