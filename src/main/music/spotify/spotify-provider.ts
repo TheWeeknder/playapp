@@ -1,0 +1,131 @@
+import type { FailReason, MusicProvider, PlayResult } from '../music-provider.js';
+import { SignedOutError, type TokenSource } from './auth.js';
+import {
+  NoActiveDeviceError,
+  NotAllowlistedError,
+  PremiumRequiredError,
+  RestrictedError,
+} from './errors.js';
+import type { SpotifyApi } from './spotify-fetch.js';
+
+type PlayerState = {
+  is_playing?: boolean;
+  device?: { is_active?: boolean };
+  context?: { uri?: string } | null;
+  actions?: { disallows?: Record<string, boolean | undefined> };
+};
+type Device = { id: string | null; name: string; type: string; is_restricted?: boolean };
+
+/**
+ * Plays playlists in the Spotify desktop app through the Web API, following Spike B's rules:
+ * - read the player first: never restart the playlist that is already playing;
+ * - the user's own music (paused, or another playlist) is a manual override: don't play;
+ * - with no active device, play on this computer's device by id;
+ * - no polling: at most 2 API calls per switch, 3 with a device lookup.
+ */
+export class SpotifyProvider implements MusicProvider {
+  readonly name = 'spotify';
+  private lastStarted: string | null = null; // the playlist playapp last started this session
+  private premiumRequired = false; // after PREMIUM_REQUIRED, stop calling until the next sign-in
+  private readonly api: SpotifyApi;
+  private readonly auth: TokenSource;
+  private readonly hostname: string;
+  private readonly log: (message: string) => void;
+
+  constructor(api: SpotifyApi, auth: TokenSource, hostname: string, log: (message: string) => void) {
+    this.api = api;
+    this.auth = auth;
+    this.hostname = hostname;
+    this.log = log;
+  }
+
+  async play(playlistUri: string, { force }: { force: boolean }): Promise<PlayResult> {
+    if (!this.auth.isSignedIn()) return failed('signedOut', 'Not signed in to Spotify.');
+    if (this.premiumRequired) return failed('premiumRequired', 'Playback needs Spotify Premium.');
+
+    const before = this.api.calls;
+    let result: PlayResult;
+    try {
+      result = await this.switchTo(playlistUri, force);
+    } catch (error) {
+      result = this.toFailure(error);
+    }
+    if (result.outcome === 'ok') this.lastStarted = playlistUri;
+    this.log(`spotify: ${result.outcome}, ${this.api.calls - before} API call(s)`);
+    return result;
+  }
+
+  /** After sign-in: GET /me. A 403 "not registered" means the account isn't on the allowlist. */
+  async checkAccount(): Promise<PlayResult> {
+    this.premiumRequired = false;
+    try {
+      await this.api.request('GET', '/me');
+      return { outcome: 'ok' };
+    } catch (error) {
+      return this.toFailure(error);
+    }
+  }
+
+  private async switchTo(uri: string, force: boolean): Promise<PlayResult> {
+    const { status, data } = await this.api.request('GET', '/me/player');
+    const player = status === 200 ? (data as PlayerState | null) : null;
+
+    if (player !== null && player.device?.is_active !== false) {
+      const context = player.context?.uri ?? null;
+      const playing = player.is_playing === true;
+      if (context === uri && playing) return { outcome: 'ok' }; // already playing: sending play would restart it
+
+      // Only after playapp's first successful play, and not right after "Resume auto-switching".
+      const checkOverride = !force && this.lastStarted !== null;
+      if (checkOverride && (!playing || context !== this.lastStarted)) return { outcome: 'overridden' };
+
+      if (context === uri && !playing) {
+        if (player.actions?.disallows?.resuming) return failed('notAllowedNow', 'Spotify disallows resuming now.');
+        await this.api.request('PUT', '/me/player/play'); // resume where it was, don't restart
+        return { outcome: 'ok' };
+      }
+      if (playing && player.actions?.disallows?.interrupting_playback) {
+        return failed('notAllowedNow', 'Spotify disallows interrupting playback now.');
+      }
+      try {
+        await this.api.request('PUT', '/me/player/play', { context_uri: uri });
+        return { outcome: 'ok' };
+      } catch (error) {
+        if (!(error instanceof NoActiveDeviceError)) throw error;
+        // The device went away in between: fall through to the device lookup.
+      }
+    }
+
+    const device = await this.findThisComputer();
+    if (device === null) return failed('spotifyNotOpen', 'No Spotify device for this computer. Open the Spotify app.');
+    await this.api.request('PUT', `/me/player/play?device_id=${encodeURIComponent(device)}`, { context_uri: uri });
+    return { outcome: 'ok' };
+  }
+
+  /** This computer's Spotify app: the Computer device named like this PC, or else the only one. */
+  private async findThisComputer(): Promise<string | null> {
+    const { data } = await this.api.request('GET', '/me/player/devices');
+    const devices = ((data as { devices?: Device[] } | null)?.devices ?? []).filter(
+      (d) => d.type === 'Computer' && d.id !== null && d.is_restricted !== true,
+    );
+    const named = devices.find((d) => d.name.toLowerCase() === this.hostname.toLowerCase());
+    const pick = named ?? (devices.length === 1 ? devices[0] : undefined);
+    return pick?.id ?? null;
+  }
+
+  private toFailure(error: unknown): PlayResult {
+    if (error instanceof SignedOutError) return failed('signedOut', error.message);
+    if (error instanceof PremiumRequiredError) {
+      this.premiumRequired = true;
+      return failed('premiumRequired', error.message);
+    }
+    if (error instanceof NotAllowlistedError) return failed('notAllowlisted', error.message);
+    if (error instanceof RestrictedError) return failed('notAllowedNow', error.message);
+    if (error instanceof NoActiveDeviceError) return failed('spotifyNotOpen', error.message);
+    return failed('error', error instanceof Error ? error.message : String(error));
+  }
+}
+
+function failed(reason: FailReason, message: string): PlayResult {
+  return { outcome: 'failed', reason, message };
+}

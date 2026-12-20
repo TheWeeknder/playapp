@@ -1,11 +1,18 @@
-import { app } from 'electron';
-import { loadSettings } from './config/skeleton-config.js';
+import { hostname } from 'node:os';
+import path from 'node:path';
+import { app, shell } from 'electron';
+import { loadSettings, type SkeletonSettings } from './config/skeleton-config.js';
 import { createConfig } from './core/config.js';
-import { PaymoWatcher } from './focus/paymo-watcher.js';
 import { Switcher } from './core/switcher.js';
+import { PaymoWatcher } from './focus/paymo-watcher.js';
 import { log, logToFile } from './log.js';
 import { MockProvider } from './music/mock-provider.js';
-import { PlayController } from './play-controller.js';
+import type { MusicProvider } from './music/music-provider.js';
+import { SpotifyAuth } from './music/spotify/auth.js';
+import { SpotifyApi } from './music/spotify/spotify-fetch.js';
+import { SpotifyProvider } from './music/spotify/spotify-provider.js';
+import { SafeStorageTokenStore } from './music/spotify/token-store.js';
+import { PlayController, statusFor } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
 import { createTray, type AppTray } from './tray/tray.js';
 
@@ -26,16 +33,15 @@ function main(): void {
   // Dev: read the config from the repo root. Packaged: from the app's userData folder.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const settings = loadSettings(settingsDir);
-  log(`playapp starting (settings from ${settingsDir})`);
+  const music = setupMusic(settings, dataDir);
+  log(`playapp starting (settings from ${settingsDir}, provider: ${music.provider.name})`);
 
-  const provider = new MockProvider(log);
   const config = createConfig({
     profiles: [{ id: 'focus', playlistId: settings.focusPlaylistUri ?? 'mock:focus', apps: ['Code.exe'] }],
   });
-
   const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect));
   const player = new PlayController(
-    provider,
+    music.provider,
     (profileId, outcome) => switcher.playResult(profileId, outcome),
     (text) => tray?.setStatus(text),
     log,
@@ -53,7 +59,7 @@ function main(): void {
   });
 
   tray = createTray({
-    onSignIn: () => log('Sign in: no Spotify config, running with the mock provider.'),
+    onSignIn: () => void music.signIn().then((text) => tray?.setStatus(text)),
     onResume: () => {
       if (player.resume()) switcher.resumeAuto();
     },
@@ -65,5 +71,53 @@ function main(): void {
       app.quit();
     },
   });
-  tray.setStatus('Idle (mock)');
+  tray.setStatus(music.initialStatus);
+}
+
+type Music = { provider: MusicProvider; initialStatus: string; signIn: () => Promise<string> };
+
+/** Spotify when both the Client ID and the playlist are configured; otherwise the mock provider. */
+function setupMusic(settings: SkeletonSettings, dataDir: string): Music {
+  if (settings.clientId === null || settings.focusPlaylistUri === null) {
+    return {
+      provider: new MockProvider(log),
+      initialStatus: 'Idle (mock: no Spotify config)',
+      signIn: async () => {
+        log('sign in: no .env Client ID or skeleton.config.json, so the mock provider is used.');
+        return 'Idle (mock: no Spotify config)';
+      },
+    };
+  }
+
+  const auth = new SpotifyAuth({
+    clientId: settings.clientId,
+    store: new SafeStorageTokenStore(path.join(dataDir, 'spotify-tokens.bin')),
+    openUrl: (url) => shell.openExternal(url),
+    fetch,
+    scheduler: realScheduler,
+    log,
+  });
+  const provider = new SpotifyProvider(new SpotifyApi(auth, fetch, realScheduler, log), auth, hostname(), log);
+  let signingIn = false;
+
+  return {
+    provider,
+    initialStatus: auth.isSignedIn() ? 'Idle' : 'Signed out',
+    signIn: async () => {
+      if (signingIn) return 'Signing in… (finish in the browser)';
+      signingIn = true;
+      tray?.setStatus('Signing in… (finish in the browser)');
+      try {
+        await auth.login();
+        const account = await provider.checkAccount(); // GET /me: catches a non-allowlisted account
+        log(`sign in: ${account.outcome === 'ok' ? 'ok' : statusFor('focus', account)}`);
+        return account.outcome === 'ok' ? 'Idle' : statusFor('focus', account);
+      } catch (error) {
+        log(`sign in failed: ${error instanceof Error ? error.message : String(error)}`);
+        return auth.isSignedIn() ? 'Idle' : 'Signed out';
+      } finally {
+        signingIn = false;
+      }
+    },
+  };
 }

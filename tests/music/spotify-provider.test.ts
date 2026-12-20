@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest';
+import type { Scheduler } from '../../src/main/core/switcher.js';
+import { SpotifyAuth } from '../../src/main/music/spotify/auth.js';
+import { SpotifyApi } from '../../src/main/music/spotify/spotify-fetch.js';
+import { SpotifyProvider } from '../../src/main/music/spotify/spotify-provider.js';
+import { MemoryTokenStore, type Tokens } from '../../src/main/music/spotify/tokens.js';
+
+// synthetic: a fake Spotify (no network). Response shapes follow Spike B's real outputs.
+const FOCUS = 'spotify:playlist:focus1';
+const OTHER = 'spotify:playlist:other1';
+const TOKENS: Tokens = { accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: 3_600_000, scope: '' };
+
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> };
+
+const player = (uri: string | null, isPlaying: boolean, disallows: Record<string, boolean> = {}): Reply => ({
+  status: 200,
+  body: { is_playing: isPlaying, device: { is_active: true }, context: uri && { uri }, actions: { disallows } },
+});
+const noContent: Reply = { status: 204 };
+const error = (status: number, message: string, reason?: string): Reply => ({
+  status,
+  body: { error: { status, message, ...(reason ? { reason } : {}) } },
+});
+const devices = (list: { id: string; name: string; type?: string }[]): Reply => ({
+  status: 200,
+  body: { devices: list.map((d) => ({ type: 'Computer', is_active: false, is_restricted: false, ...d })) },
+});
+
+/** Timers fire at once; `waits` records each requested delay (the 429 wait). Clock fixed at 0. */
+function instantScheduler() {
+  const waits: number[] = [];
+  const scheduler: Scheduler = {
+    now: () => 0,
+    setTimeout: (fn, ms) => {
+      waits.push(ms);
+      fn();
+      return 0;
+    },
+    clearTimeout: () => {},
+  };
+  return { scheduler, waits };
+}
+
+/** routes: "METHOD /path?query" -> replies, used in order. Unexpected requests fail the test. */
+function setup(routes: Record<string, Reply[]>, tokens: Tokens | null = TOKENS) {
+  const requests: string[] = [];
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const key = `${init?.method ?? 'GET'} ${url.pathname.replace(/^\/v1/, '')}${url.search}`;
+    const body = typeof init?.body === 'string' ? ` ${init.body}` : '';
+    requests.push(key + body);
+    const reply = routes[key]?.shift();
+    if (reply === undefined) throw new Error(`unexpected request: ${key}`);
+    const text = reply.body === undefined ? null : typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body);
+    return new Response(reply.status === 204 ? null : text, { status: reply.status, headers: reply.headers });
+  }) as typeof fetch;
+
+  const { scheduler, waits } = instantScheduler();
+  const store = new MemoryTokenStore(tokens);
+  const auth = new SpotifyAuth({ clientId: 'cid', store, openUrl: async () => {}, fetch: fakeFetch, scheduler, log: () => {} });
+  const api = new SpotifyApi(auth, fakeFetch, scheduler, () => {});
+  const provider = new SpotifyProvider(api, auth, 'MYPC', () => {});
+  return { provider, api, auth, store, requests, waits };
+}
+
+const play = (provider: SpotifyProvider, force = false) => provider.play(FOCUS, { force });
+const playBody = JSON.stringify({ context_uri: FOCUS });
+
+describe('SpotifyProvider: switch flow', () => {
+  it('rule 2: the target playlist is already playing -> ok without sending play (1 call)', async () => {
+    const { provider, api, requests } = setup({ 'GET /me/player': [player(FOCUS, true)] });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(api.calls).toBe(1);
+    expect(requests).toEqual(['GET /me/player']);
+  });
+
+  it('active device with other music, before the first play -> plays it (2 calls)', async () => {
+    const { provider, api, requests } = setup({
+      'GET /me/player': [player(OTHER, false)],
+      'PUT /me/player/play': [noContent],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(api.calls).toBe(2);
+    expect(requests).toEqual(['GET /me/player', `PUT /me/player/play ${playBody}`]);
+  });
+
+  it('rule 3: after a play, paused or another playlist -> overridden, nothing sent (1 call each)', async () => {
+    const { provider, api, requests } = setup({
+      'GET /me/player': [noContent, player(FOCUS, false), player(OTHER, true)],
+      'GET /me/player/devices': [devices([{ id: 'dev-1', name: 'MYPC' }])],
+      'PUT /me/player/play?device_id=dev-1': [noContent],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' }); // first play: 3 calls
+    expect(await play(provider)).toEqual({ outcome: 'overridden' }); // user paused
+    expect(await play(provider)).toEqual({ outcome: 'overridden' }); // user picked another playlist
+    expect(api.calls).toBe(5);
+    expect(requests.filter((r) => r.startsWith('PUT'))).toHaveLength(1);
+  });
+
+  it('forced (after Resume): the override check is skipped once', async () => {
+    const { provider, requests } = setup({
+      'GET /me/player': [player(OTHER, false), player(OTHER, true), player(OTHER, true)],
+      'PUT /me/player/play': [noContent, noContent],
+    });
+    await play(provider); // first play -> lastStarted = FOCUS
+    expect(await play(provider)).toEqual({ outcome: 'overridden' });
+    expect(await play(provider, true)).toEqual({ outcome: 'ok' });
+    expect(requests.filter((r) => r.startsWith('PUT'))).toHaveLength(2);
+  });
+
+  it('forced with the target playlist paused -> resumes it instead of restarting (no body)', async () => {
+    const { provider, requests } = setup({
+      'GET /me/player': [player(FOCUS, false)],
+      'PUT /me/player/play': [noContent],
+    });
+    expect(await play(provider, true)).toEqual({ outcome: 'ok' });
+    expect(requests).toEqual(['GET /me/player', 'PUT /me/player/play']);
+  });
+
+  it('rule 4: no active device -> devices, then play on the one named like this PC (3 calls)', async () => {
+    const { provider, api, requests } = setup({
+      'GET /me/player': [noContent],
+      'GET /me/player/devices': [
+        devices([
+          { id: 'phone', name: 'Phone', type: 'Smartphone' },
+          { id: 'other-pc', name: 'LAPTOP' },
+          { id: 'this-pc', name: 'mypc' },
+        ]),
+      ],
+      'PUT /me/player/play?device_id=this-pc': [noContent],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(api.calls).toBe(3);
+    expect(requests.at(-1)).toBe(`PUT /me/player/play?device_id=this-pc ${playBody}`);
+  });
+
+  it('rule 4: an empty device list -> "Spotify not open" (2 calls)', async () => {
+    const { provider, api } = setup({ 'GET /me/player': [noContent], 'GET /me/player/devices': [devices([])] });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'spotifyNotOpen' });
+    expect(api.calls).toBe(2);
+  });
+
+  it('a NO_ACTIVE_DEVICE race on play falls back to the device lookup', async () => {
+    const { provider, api } = setup({
+      'GET /me/player': [player(OTHER, true)],
+      'PUT /me/player/play': [error(404, 'Player command failed: No active device found', 'NO_ACTIVE_DEVICE')],
+      'GET /me/player/devices': [devices([{ id: 'dev-1', name: 'Desk' }])],
+      'PUT /me/player/play?device_id=dev-1': [noContent],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(api.calls).toBe(4);
+  });
+});
+
+describe('SpotifyProvider: failures', () => {
+  it('signed out -> failed with no API call', async () => {
+    const { provider, api } = setup({}, null);
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'signedOut' });
+    expect(api.calls).toBe(0);
+  });
+
+  it('rule 5: PREMIUM_REQUIRED -> "Premium required", and later plays make no calls', async () => {
+    const { provider, api } = setup({
+      'GET /me/player': [player(OTHER, false)],
+      'PUT /me/player/play': [error(403, 'Player command failed: Premium required', 'PREMIUM_REQUIRED')],
+    });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'premiumRequired' });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'premiumRequired' });
+    expect(api.calls).toBe(2);
+  });
+
+  it('rule 6: any 2xx counts as success, even with a plain-text body', async () => {
+    const { provider } = setup({
+      'GET /me/player': [player(OTHER, false)],
+      'PUT /me/player/play': [{ status: 200, body: '_opaque-text_' }],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+  });
+
+  it('rule 6: disallows.interrupting_playback -> "not allowed right now", nothing sent', async () => {
+    const { provider, requests } = setup({
+      'GET /me/player': [player(OTHER, true, { interrupting_playback: true })],
+    });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'notAllowedNow' });
+    expect(requests).toEqual(['GET /me/player']);
+  });
+
+  it('rule 6: 403 "Restriction violated" -> "not allowed right now"', async () => {
+    const { provider } = setup({
+      'GET /me/player': [player(OTHER, false)],
+      'PUT /me/player/play': [error(403, 'Player command failed: Restriction violated')],
+    });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'notAllowedNow' });
+  });
+
+  it('rule 7: a playlist that no longer exists -> failed with a readable 404 message', async () => {
+    const { provider } = setup({
+      'GET /me/player': [player(OTHER, false)],
+      'PUT /me/player/play': [error(404, 'Not found')],
+    });
+    const result = await play(provider);
+    expect(result).toMatchObject({ outcome: 'failed', reason: 'error' });
+    expect(result.outcome === 'failed' && result.message).toMatch(/may no longer exist/);
+  });
+});
+
+describe('SpotifyProvider: auth and rate limits', () => {
+  it('rule 1: GET /me after sign-in; 403 "not registered" -> not allowlisted', async () => {
+    const { provider } = setup({
+      'GET /me': [error(403, 'The user is not registered for this application. Please check your settings.')],
+    });
+    expect(await provider.checkAccount()).toMatchObject({ outcome: 'failed', reason: 'notAllowlisted' });
+  });
+
+  it('401 -> refresh once and retry; a rotated refresh token is saved', async () => {
+    const { provider, api, store } = setup({
+      'GET /me/player': [error(401, 'The access token expired'), player(FOCUS, true)],
+      'POST /api/token': [{ status: 200, body: { access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600, scope: '' } }],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(api.calls).toBe(2);
+    expect(store.load()).toMatchObject({ accessToken: 'access-2', refreshToken: 'refresh-2' });
+  });
+
+  it('a token about to expire is refreshed before the call (no wasted 401)', async () => {
+    const { provider, api, auth } = setup(
+      {
+        'POST /api/token': [{ status: 200, body: { access_token: 'access-2', expires_in: 3600, scope: '' } }],
+        'GET /me/player': [player(FOCUS, true)],
+      },
+      { ...TOKENS, expiresAt: 30_000 }, // expires in 30 s
+    );
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(api.calls).toBe(1);
+    expect(auth.tokenRequests).toBe(1);
+  });
+
+  it('invalid_grant on refresh -> signed out, tokens cleared', async () => {
+    const { provider, store } = setup({
+      'GET /me/player': [error(401, 'The access token expired')],
+      'POST /api/token': [{ status: 400, body: { error: 'invalid_grant' } }],
+    });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'signedOut' });
+    expect(store.load()).toBeNull();
+  });
+
+  it('429 without a reason waits Retry-After once, then retries', async () => {
+    const { provider, waits } = setup({
+      'GET /me/player': [{ ...error(429, 'Too many requests'), headers: { 'Retry-After': '2' } }, player(FOCUS, true)],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(waits).toEqual([2_000]);
+  });
+
+  it('429 QUOTA_EXCEEDED fails fast without waiting', async () => {
+    const { provider, waits, api } = setup({
+      'GET /me/player': [{ ...error(429, 'Too many requests', 'QUOTA_EXCEEDED'), headers: { 'Retry-After': '7200' } }],
+    });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'error' });
+    expect(waits).toEqual([]);
+    expect(api.calls).toBe(1);
+  });
+});
