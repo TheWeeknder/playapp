@@ -1,0 +1,79 @@
+import type { Effect, PlayOutcome } from './core/types.js';
+import type { MusicProvider, PlayResult } from './music/music-provider.js';
+
+/**
+ * Runs the core's play effects on the music provider, one at a time, and reports each result
+ * back to the core (playResult) and to the tray (status text).
+ */
+export class PlayController {
+  private chain: Promise<void> = Promise.resolve();
+  private forceNext = false;
+  private overridden = false;
+  private readonly provider: MusicProvider;
+  private readonly report: (profileId: string, outcome: PlayOutcome) => void;
+  private readonly onStatus: (text: string) => void;
+  private readonly log: (message: string) => void;
+
+  constructor(
+    provider: MusicProvider,
+    report: (profileId: string, outcome: PlayOutcome) => void,
+    onStatus: (text: string) => void,
+    log: (message: string) => void,
+  ) {
+    this.provider = provider;
+    this.report = report;
+    this.onStatus = onStatus;
+    this.log = log;
+  }
+
+  /** Queue a play effect. The returned promise settles when this play has finished. */
+  handle(effect: Effect): Promise<void> {
+    this.chain = this.chain.then(() => this.run(effect));
+    return this.chain;
+  }
+
+  /** "Resume auto-switching": only after an override. The next play then skips the override check. */
+  resume(): boolean {
+    if (!this.overridden) return false;
+    this.overridden = false;
+    this.forceNext = true;
+    this.onStatus('Idle');
+    return true;
+  }
+
+  private async run(effect: Effect): Promise<void> {
+    const force = this.forceNext;
+    this.forceNext = false;
+    let result: PlayResult;
+    try {
+      result = await this.provider.play(effect.playlistId, { force });
+    } catch (error) {
+      result = { outcome: 'failed', reason: 'error', message: String(error) };
+    }
+    this.overridden = result.outcome === 'overridden';
+    const detail = result.outcome === 'failed' ? ` (${result.reason}: ${result.message})` : '';
+    this.log(`play ${effect.profileId}: ${result.outcome}${detail}`);
+    this.report(effect.profileId, result.outcome);
+    this.onStatus(statusFor(effect.profileId, result));
+  }
+}
+
+/** The tray's status line for a play result. */
+export function statusFor(profileId: string, result: PlayResult): string {
+  if (result.outcome === 'ok') return `Playing: ${profileId}`;
+  if (result.outcome === 'overridden') return 'Paused by you';
+  switch (result.reason) {
+    case 'signedOut':
+      return 'Signed out';
+    case 'spotifyNotOpen':
+      return 'Spotify not open';
+    case 'premiumRequired':
+      return 'Premium required';
+    case 'notAllowlisted':
+      return 'Account not allowlisted';
+    case 'notAllowedNow':
+      return 'Not allowed right now';
+    case 'error':
+      return 'Error (see log)';
+  }
+}

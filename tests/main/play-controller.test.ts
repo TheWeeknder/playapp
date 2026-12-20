@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import type { PlayOutcome } from '../../src/main/core/types.js';
+import { MockProvider } from '../../src/main/music/mock-provider.js';
+import type { MusicProvider, PlayResult } from '../../src/main/music/music-provider.js';
+import { PlayController, statusFor } from '../../src/main/play-controller.js';
+
+const effect = { type: 'play' as const, profileId: 'focus', playlistId: 'spotify:playlist:abc' };
+
+function setup(provider: MusicProvider) {
+  const reports: [string, PlayOutcome][] = [];
+  const statuses: string[] = [];
+  const controller = new PlayController(
+    provider,
+    (profileId, outcome) => reports.push([profileId, outcome]),
+    (text) => statuses.push(text),
+    () => {},
+  );
+  return { controller, reports, statuses };
+}
+
+/** A provider that returns the given results in order and records the `force` flags. */
+function scripted(results: PlayResult[]) {
+  const forces: boolean[] = [];
+  const provider: MusicProvider = {
+    name: 'scripted',
+    play: async (_uri, { force }) => {
+      forces.push(force);
+      return results.shift() ?? { outcome: 'ok' };
+    },
+  };
+  return { provider, forces };
+}
+
+describe('PlayController', () => {
+  it('plays through the provider and reports ok to the core and the tray', async () => {
+    const mock = new MockProvider(() => {});
+    const { controller, reports, statuses } = setup(mock);
+    await controller.handle(effect);
+    expect(mock.played).toEqual(['spotify:playlist:abc']);
+    expect(reports).toEqual([['focus', 'ok']]);
+    expect(statuses).toEqual(['Playing: focus']);
+  });
+
+  it('runs plays one at a time, in order', async () => {
+    const order: string[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve)); // holds the first play open
+    const provider: MusicProvider = {
+      name: 'slow',
+      play: async (uri) => {
+        order.push(`start ${uri}`);
+        if (uri === 'a') await gate;
+        order.push(`end ${uri}`);
+        return { outcome: 'ok' };
+      },
+    };
+    const { controller } = setup(provider);
+    void controller.handle({ ...effect, playlistId: 'a' });
+    const second = controller.handle({ ...effect, playlistId: 'b' });
+    await Promise.resolve();
+    expect(order).toEqual(['start a']); // b waits for a
+    release();
+    await second;
+    expect(order).toEqual(['start a', 'end a', 'start b', 'end b']);
+  });
+
+  it('a thrown error becomes a failed result', async () => {
+    const provider: MusicProvider = {
+      name: 'broken',
+      play: async () => {
+        throw new Error('boom');
+      },
+    };
+    const { controller, reports, statuses } = setup(provider);
+    await controller.handle(effect);
+    expect(reports).toEqual([['focus', 'failed']]);
+    expect(statuses).toEqual(['Error (see log)']);
+  });
+
+  it('resume() only works after an override, and forces the next play once', async () => {
+    const { provider, forces } = scripted([{ outcome: 'overridden' }]);
+    const { controller, statuses } = setup(provider);
+    expect(controller.resume()).toBe(false);
+
+    await controller.handle(effect); // overridden
+    expect(statuses).toEqual(['Paused by you']);
+    expect(controller.resume()).toBe(true);
+    await controller.handle(effect);
+    await controller.handle(effect);
+    expect(forces).toEqual([false, true, false]);
+  });
+});
+
+describe('statusFor', () => {
+  it('maps every failure reason to a status line', () => {
+    const failed = (reason: Extract<PlayResult, { outcome: 'failed' }>['reason']): PlayResult => ({
+      outcome: 'failed',
+      reason,
+      message: '',
+    });
+    expect(statusFor('focus', failed('signedOut'))).toBe('Signed out');
+    expect(statusFor('focus', failed('spotifyNotOpen'))).toBe('Spotify not open');
+    expect(statusFor('focus', failed('premiumRequired'))).toBe('Premium required');
+    expect(statusFor('focus', failed('notAllowlisted'))).toBe('Account not allowlisted');
+    expect(statusFor('focus', failed('notAllowedNow'))).toBe('Not allowed right now');
+    expect(statusFor('focus', failed('error'))).toBe('Error (see log)');
+  });
+});

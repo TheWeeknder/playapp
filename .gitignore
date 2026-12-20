@@ -6,3 +6,4 @@ out/
 coverage/
 .DS_Store
 Thumbs.db
+skeleton.config.json
