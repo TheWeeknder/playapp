@@ -100,7 +100,11 @@ So existing sign-ins survive the switch. No token values were printed.
   - The third time, `cwd` printed as **`c:\…`** instead of `C:\…`.
   - **Reproduction:** `npm test` started with `cwd` exactly `c:\JP\Developer\PERSONAL\playapp` failed **3 of 3** runs. With `C:\JP\Developer\PERSONAL\playapp` it passed **3 of 3** (120/120).
   - Terminals started by VS Code often get the lowercase drive letter. That explains why it looked intermittent, and the 7-run streaks in Spikes A and C.
-  - Workaround used: run the checks from `C:\…` (PowerShell normalises it). Not fixed in the repo.
+  - **Fix attempted (2026-12-20, time-boxed), didn't work.** In the error, the run root prints as `C:/…`, but the test workers get a second copy of Vitest's runner. Two `vitest.config.ts` changes were tried, each tested with `cwd` exactly `c:\…`:
+    - upper-casing the drive letter with `process.chdir()` in the config: still failed 3 of 3 (and `C:\…` passed 3 of 3), because the Vitest CLI has already loaded from the lowercase path by then;
+    - `root: process.cwd()` (keeping the lowercase): still failed 2 of 2.
+  - A wrapper script that fixes the drive letter before starting Vitest would probably work, but it's more than a config change, so it wasn't added. The config file was removed.
+  - **Workaround (kept):** run the checks from `C:\…` (PowerShell's `Set-Location C:\…` normalises it).
 - **Fixed in the cleanup:**
   - **The sync `safeStorage` functions are deprecated in Electron 45**, and the app printed warnings. It now uses the async versions (`de2bb1b`; tests and real check in `113d832`).
   - **Spotify Share links include `?si=...`**, which the config check rejected, so the app refused to start. Links, URIs and bare IDs are all accepted now (`3555781`).
@@ -123,6 +127,7 @@ So existing sign-ins survive the switch. No token values were printed.
   - **What the npm commands would do:**
     - `npm audit fix` (non-forced, dry run only) would move the chain to 26.18.1, which still pins `tar ^7.5.7`, `@electron/asar 3.4.1`, `semver ~7.7.3` and `minimatch ^10.2.5`, so the findings would remain.
     - `npm audit fix --force` would **downgrade** electron-builder to 24.13.3. Not used.
+  - **Decision (2026-12-20):** stay on electron-builder 26.18.0. Re-check `npm audit` when a stable electron-builder release fixes these findings.
 - **Electron 45's npm package doesn't download its binary during `npm install`.** It downloaded on first use, which worked, but an offline machine would fail at that point.
 - **Pressing Ctrl+C** in the terminal that started the app stops it without going through Quit. That's expected, but it confused the first quit test.
 
@@ -137,9 +142,8 @@ The architecture holds end to end; keep it for v1.
 ## Open questions
 
 - **"Paused by you" is barely reachable with one profile and no polling.** Spotify is only checked when playapp switches. With just `focus`, it switches once; returning to VS Code doesn't play again. So the override check only runs after a failed play, and "Paused by you" and "Resume" weren't tested by hand. Options: more profiles (switches happen naturally), a cheap check on returning to a linked app, or accept it.
-- **Fix the Vitest drive-letter problem in the repo?** For example, normalise the drive letter before starting Vitest, or report it upstream. Until then, run `npm test` from `C:\…`.
+- **Vitest drive-letter problem:** the config fixes didn't work (see Problems found). Add a wrapper script for `npm test`, report it upstream, or keep running checks from `C:\…`?
 - **Retry after a failure:** the next linked focus event starts a new 10 s dwell. In a busy VS Code session that means a retry at most every ~10 s (2 calls each while Spotify is closed). Is a backoff needed?
 - **Packaged config:** the packaged app reads `.env` and `skeleton.config.json` from `%APPDATA%\playapp`. Where should the Client ID live in a real build? It isn't secret with PKCE, so it could ship with the app.
 - **Device choice:** the Computer device named like this PC, or else the only one. With several computers and none matching, it reports "Spotify not open". Fine for v1?
 - **Untested by hand:** Premium required, a non-allowlisted account, 429s, Resume after an override, and token refresh in the app. All are covered by unit tests with a fake Spotify.
-- **npm audit:** move to `electron-builder@27.0.0-alpha.18` (a pre-release) now, or wait for a stable 27.x? It only affects building, not the shipped app. Not applied without a decision.
