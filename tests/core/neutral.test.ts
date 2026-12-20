@@ -12,7 +12,10 @@ describe('isNeutral', () => {
     expect(isNeutral({ kind: 'none', timestamp: 0 }, config)).toBe(true);
   });
 
-  it.each(['SearchHost.exe', 'searchhost.exe', 'LockApp.exe', 'LOCKAPP.EXE'])(
+  it.each([
+    'SearchHost.exe', 'searchhost.exe', 'LockApp.exe', 'LOCKAPP.EXE',
+    'ShellExperienceHost.exe', 'shellexperiencehost.exe', 'ShellHost.exe', 'SHELLHOST.EXE',
+  ])(
     '%s is neutral whatever the title',
     (app) => {
       expect(isNeutral(focus(app), config)).toBe(true);
@@ -37,6 +40,25 @@ describe('isNeutral', () => {
       expect(isNeutral(focus(app, ''), config)).toBe(false);
     },
   );
+});
+
+describe("playapp's own process", () => {
+  it('is neutral when set (dev: electron.exe), in any casing', () => {
+    const dev = createConfig({ profiles: TEST_PROFILES, ownProcess: 'electron.exe' });
+    expect(isNeutral(focus('electron.exe'), dev)).toBe(true);
+    expect(isNeutral(focus('Electron.EXE'), dev)).toBe(true);
+  });
+
+  it('packaged (playapp.exe): playapp.exe is neutral, electron.exe is not', () => {
+    const packaged = createConfig({ profiles: TEST_PROFILES, ownProcess: 'playapp.exe' });
+    expect(isNeutral(focus('playapp.exe'), packaged)).toBe(true);
+    expect(isNeutral(focus('electron.exe'), packaged)).toBe(false);
+  });
+
+  it('without ownProcess, neither is neutral', () => {
+    expect(isNeutral(focus('electron.exe'), config)).toBe(false);
+    expect(isNeutral(focus('playapp.exe'), config)).toBe(false);
+  });
 });
 
 describe('ignore list', () => {

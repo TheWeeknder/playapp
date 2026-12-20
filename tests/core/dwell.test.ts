@@ -92,6 +92,22 @@ describe('5. neutral windows during a dwell do not cancel or restart it', () => 
     expect(effects).toEqual([{ ...play('focus'), at: 10_000 }]);
   });
 
+  it('opening playapp\'s tray during Code\'s dwell: focus still plays at exactly 10 000 ms', () => {
+    // Process names and spacing from the walking-skeleton logs (2026-12-20). The explorer.exe events
+    // in between are left out: their titles weren't logged, so their neutrality isn't known.
+    const devConfig = createConfig({ profiles: TEST_PROFILES, ownProcess: 'electron.exe' });
+    const { effects } = run(devConfig, [
+      focus(0, 'Code.exe', '<redacted>'),
+      focus(2_094, 'ShellExperienceHost.exe', '<redacted>'), // tray overflow
+      focus(4_974, 'electron.exe', '<redacted>'), // playapp's own tray menu (dev)
+      focus(4_999, 'ShellHost.exe', '<redacted>'),
+      focus(7_025, 'Code.exe', '<redacted>'),
+      tick(9_999),
+      tick(10_000),
+    ]);
+    expect(effects).toEqual([{ ...play('focus'), at: 10_000 }]);
+  });
+
   it('a neutral input leaves the state exactly as it was', () => {
     const { state } = run(config, [focus(0, 'RobloxPlayerBeta.exe', 'Roblox')]);
     // LockApp.exe is left out on purpose: it is neutral for matching, but it pauses the dwell

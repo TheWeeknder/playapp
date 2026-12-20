@@ -32,6 +32,8 @@ export type Config = {
   readonly profileByApp: ReadonlyMap<string, string>;
   /** lower-case process names that are ignored completely (default: spotify.exe) */
   readonly ignoredApps: ReadonlySet<string>;
+  /** playapp's own process, lower-case (electron.exe in dev, playapp.exe packaged): always neutral */
+  readonly ownProcess: string | null;
 };
 
 /** A profile waiting for its dwell time to pass before it plays. */

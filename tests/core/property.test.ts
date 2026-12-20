@@ -10,11 +10,13 @@ const config = createConfig({
   enterDwellMs: 1_000,
   leaveDwellMs: 3_000,
   manualOverrideMs: 5_000,
+  ownProcess: 'electron.exe',
 });
 
 const APPS = [
   'Code.exe', 'code.exe', 'WindowsTerminal.exe', 'RobloxPlayerBeta.exe', 'ms-teams.exe',
   'Slack.exe', 'Notepad.exe', 'Spotify.exe', 'SearchHost.exe', 'LockApp.exe', 'explorer.exe',
+  'ShellExperienceHost.exe', 'ShellHost.exe', 'electron.exe',
 ];
 const EXPLORER_TITLES = ['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Downloads'];
 const KINDS: Input['kind'][] = [

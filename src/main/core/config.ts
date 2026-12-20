@@ -7,6 +7,8 @@ export type ConfigInput = {
   manualOverrideMs?: number;
   /** Apps that are invisible to switching (like neutral windows). Replaces the default list. */
   ignoredApps?: string[];
+  /** playapp's own process name, so clicking its tray menu doesn't cancel a dwell. */
+  ownProcess?: string;
 };
 
 export const DEFAULTS = {
@@ -26,6 +28,7 @@ export function createConfig(input: ConfigInput): Config {
   requirePositive('manualOverrideMs', manualOverrideMs);
 
   const ignoredApps = new Set((input.ignoredApps ?? DEFAULTS.ignoredApps).map(appKey));
+  const ownProcess = input.ownProcess === undefined ? null : appKey(input.ownProcess);
   const profileIds = new Set<string>();
   const profileByApp = new Map<string, string>();
 
@@ -41,6 +44,9 @@ export function createConfig(input: ConfigInput): Config {
 
     for (const app of profile.apps) {
       const key = appKey(app);
+      if (key === ownProcess) {
+        throw new Error(`App "${app}" is playapp itself and can't be in profile "${profile.id}".`);
+      }
       if (ignoredApps.has(key)) {
         throw new Error(
           `App "${app}" is in profile "${profile.id}" and in ignoredApps. Remove it from one of them.`,
@@ -63,6 +69,7 @@ export function createConfig(input: ConfigInput): Config {
     manualOverrideMs,
     profileByApp,
     ignoredApps,
+    ownProcess,
   });
 }
 

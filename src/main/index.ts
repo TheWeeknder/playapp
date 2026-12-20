@@ -38,6 +38,8 @@ async function main(): Promise<void> {
 
   const config = createConfig({
     profiles: [{ id: 'focus', playlistId: settings.focusPlaylistUri ?? 'mock:focus', apps: ['Code.exe'] }],
+    // electron.exe in dev, playapp.exe packaged: its tray menu takes focus and must not cancel a dwell.
+    ownProcess: path.win32.basename(process.execPath),
   });
   const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect));
   const player = new PlayController(

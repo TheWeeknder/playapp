@@ -21,6 +21,15 @@ describe('13. config validation', () => {
     ).toThrow(/"code\.exe" is in two profiles \("focus" and "productivity"\)/);
   });
 
+  it("throws when playapp's own process is in a profile", () => {
+    expect(() =>
+      createConfig({
+        profiles: [{ id: 'focus', playlistId: 'a', apps: ['Code.exe', 'Playapp.exe'] }],
+        ownProcess: 'playapp.exe',
+      }),
+    ).toThrow(/"Playapp\.exe" is playapp itself/);
+  });
+
   it('throws when a profile has no apps', () => {
     expect(() =>
       createConfig({ profiles: [{ id: 'chill', playlistId: 'c', apps: [] }] }),
