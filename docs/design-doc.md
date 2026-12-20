@@ -1,11 +1,21 @@
 # playapp design doc (v0.2)
 
-> The full v0.2 text was never pasted here. This file holds only the rows our conversations gave wording for (D13–D20, the spikes, Q1 and Q2). D1–D12 and the other sections are not recorded in this file.
-
 ## Decisions
 
 | ID | Decision | Status |
 |---|---|---|
+| D1 | Windows-first | Decided |
+| D2 | Profile model: many apps → one profile → one playlist; one profile per rule | Decided |
+| D3 | Match by process name only (basename of the exe path), never by window title | Confirmed by Spike A |
+| D4 | Spotify auth: Authorization Code + PKCE through the system browser; tokens stored with Electron safeStorage | Decided |
+| D5 | Music behind a MusicProvider interface, with a mock provider for demos and tests | Decided |
+| D6 | Switching logic as a pure state machine, separate from OS and Spotify code | Built (Spike C) |
+| D7 | Electron + TypeScript (not Tauri) | Decided |
+| D8 | SQLite for local storage | Decided |
+| D9 | Unlinked apps never change what's playing | Decided |
+| D10 | TypeScript strict mode, Vitest, ESLint | Decided |
+| D11 | Neutral windows are ignored completely (see section 5) | Decided |
+| D12 | The dwell timer pauses while the PC is locked (detected by LockApp.exe) | Built (Spike C) |
 | D13 | `Spotify.exe` is neutral: it is in `ignoredApps` by default, which behaves exactly like a neutral window. | Decided |
 | D14 | Clamp input timestamps to max(previous, current). | Decided |
 | D15 | Reactive Premium detection: the app can't tell Premium from Free in advance, so it learns it from a 403 `PREMIUM_REQUIRED` on `play` and tells the user that playback needs Premium. | Decided |
