@@ -8,7 +8,14 @@ export type Input =
   | FocusInput
   | { kind: 'tick'; timestamp: number } // time passes, nothing else happens
   | { kind: 'manualOverride'; timestamp: number } // user took control: pause auto-switching
-  | { kind: 'resumeAuto'; timestamp: number }; // end the pause early
+  | { kind: 'resumeAuto'; timestamp: number } // end the pause early
+  | { kind: 'playResult'; profileId: string; outcome: PlayOutcome; timestamp: number }; // what the music provider did with a play effect
+
+/**
+ * How a play effect ended: 'ok' = playing; 'overridden' = the user's own music is playing, so
+ * nothing was sent; 'failed' = it couldn't play (no device, Premium required, network, ...).
+ */
+export type PlayOutcome = 'ok' | 'overridden' | 'failed';
 
 /** What step() asks the outside world to do. */
 export type Effect = { type: 'play'; profileId: string; playlistId: string };

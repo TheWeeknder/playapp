@@ -1,5 +1,5 @@
 import { initialState, step } from './step.js';
-import type { Config, Effect, Input } from './types.js';
+import type { Config, Effect, Input, PlayOutcome } from './types.js';
 
 export type TimerHandle = unknown;
 
@@ -42,6 +42,11 @@ export class Switcher {
 
   resumeAuto(): void {
     this.send({ kind: 'resumeAuto', timestamp: this.scheduler.now() });
+  }
+
+  /** Report what the music provider did with a play effect. */
+  playResult(profileId: string, outcome: PlayOutcome): void {
+    this.send({ kind: 'playResult', profileId, outcome, timestamp: this.scheduler.now() });
   }
 
   /** Cancels the pending timer. Later calls are ignored. */

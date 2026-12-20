@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createConfig } from '../../src/main/core/config.js';
 import { initialState, step } from '../../src/main/core/step.js';
-import type { Input, State } from '../../src/main/core/types.js';
+import type { Input, PlayOutcome, State } from '../../src/main/core/types.js';
 import { TEST_PROFILES } from './helpers/profiles.js';
 
 // synthetic: random input sequences. Short timings so deadlines fire often.
@@ -17,7 +17,11 @@ const APPS = [
   'Slack.exe', 'Notepad.exe', 'Spotify.exe', 'SearchHost.exe', 'LockApp.exe', 'explorer.exe',
 ];
 const EXPLORER_TITLES = ['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Downloads'];
-const KINDS: Input['kind'][] = ['focus', 'focus', 'focus', 'none', 'tick', 'manualOverride', 'resumeAuto'];
+const KINDS: Input['kind'][] = [
+  'focus', 'focus', 'focus', 'none', 'tick', 'manualOverride', 'resumeAuto', 'playResult',
+];
+const PROFILE_IDS = ['focus', 'gaming', 'productivity'];
+const OUTCOMES: PlayOutcome[] = ['ok', 'overridden', 'failed'];
 
 /** Small seeded random generator (mulberry32), so every run tests the same sequences. */
 function seededRandom(seed: number): () => number {
@@ -32,6 +36,9 @@ function seededRandom(seed: number): () => number {
 function randomInput(random: () => number, timestamp: number): Input {
   const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)] as T;
   const kind = pick(KINDS);
+  if (kind === 'playResult') {
+    return { kind, profileId: pick(PROFILE_IDS), outcome: pick(OUTCOMES), timestamp };
+  }
   if (kind !== 'focus') return { kind, timestamp } as Input;
   const processName = pick(APPS);
   const title = processName === 'explorer.exe' ? pick(EXPLORER_TITLES) : '<redacted>';
@@ -56,6 +63,8 @@ describe('property: random input sequences', () => {
           expect(effect.profileId).not.toBe(playing);
           playing = effect.profileId;
         }
+        // A failed or overridden playResult may reset it to null; nothing else changes it.
+        if (input.kind === 'playResult' && next.currentProfileId === null) playing = null;
         expect(next.currentProfileId).toBe(playing);
         if (next.nextDeadline !== null) expect(next.nextDeadline).toBeGreaterThanOrEqual(timestamp);
 

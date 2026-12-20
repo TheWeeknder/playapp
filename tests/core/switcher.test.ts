@@ -45,6 +45,22 @@ describe('15. Switcher + FakeScheduler', () => {
     expect(played).toEqual([{ profileId: 'gaming', at: 15_000 }]);
   });
 
+  it('playResult re-arms the timer: an override pauses, then focus plays again', () => {
+    const { scheduler, switcher, played } = setup();
+    switcher.focus('Code.exe', '<redacted>');
+    scheduler.advanceBy(10_000); // focus plays at 10 000
+    expect(scheduler.pendingTimers).toBe(0);
+
+    switcher.playResult('focus', 'overridden'); // paused until 310 000
+    expect(scheduler.pendingTimers).toBe(1);
+
+    scheduler.advanceBy(400_000);
+    expect(played).toEqual([
+      { profileId: 'focus', at: 10_000 },
+      { profileId: 'focus', at: 310_000 + 10_000 },
+    ]);
+  });
+
   it('dispose() cancels the pending timer and ignores later input', () => {
     const { scheduler, switcher, played } = setup();
     switcher.focus('Code.exe', '<redacted>');

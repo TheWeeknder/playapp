@@ -70,6 +70,20 @@ function applyInput(state: State, input: Input, config: Config): State {
     case 'resumeAuto':
       if (state.pausedUntil === null) return state; // not paused: nothing to resume
       return reevaluate({ ...state, pausedUntil: null }, input.timestamp, config);
+    case 'playResult':
+      // 'ok' changes nothing, and a late result for an older play is ignored.
+      if (input.outcome === 'ok' || input.profileId !== state.currentProfileId) return state;
+      if (input.outcome === 'overridden') {
+        // The user's own music is playing: treat it like a manual override, and it isn't ours.
+        return withDeadline({
+          ...state,
+          currentProfileId: null,
+          pausedUntil: input.timestamp + config.manualOverrideMs,
+          candidate: null,
+        });
+      }
+      // Failed: nothing of ours is playing. No retry now; the next linked focus starts a fresh dwell.
+      return withDeadline({ ...state, currentProfileId: null });
   }
 }
 
