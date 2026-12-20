@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "npm run build && electron .",
+    "package": "npm run build && electron-builder --dir",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --dir tests",
@@ -19,6 +20,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.8",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
@@ -27,5 +29,23 @@
   },
   "dependencies": {
     "@paymoapp/active-window": "^2.2.0"
+  },
+  "build": {
+    "appId": "dev.playapp.skeleton",
+    "productName": "playapp",
+    "files": [
+      "dist/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "directories": {
+      "output": "out"
+    },
+    "win": {
+      "target": "dir"
+    }
   }
 }
