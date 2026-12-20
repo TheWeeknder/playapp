@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { loadSettings } from './config/skeleton-config.js';
 import { createConfig } from './core/config.js';
+import { PaymoWatcher } from './focus/paymo-watcher.js';
 import { Switcher } from './core/switcher.js';
 import { log, logToFile } from './log.js';
 import { MockProvider } from './music/mock-provider.js';
@@ -40,6 +41,17 @@ function main(): void {
     log,
   );
 
+  // Focus changes drive the core. Only the process name is logged, and only when it changes.
+  const watcher = new PaymoWatcher();
+  let lastApp: string | null | undefined;
+  watcher.start((reading) => {
+    const name = reading?.processName ?? null;
+    if (name !== lastApp) log(`focus: ${name ?? '(no focused window)'}`);
+    lastApp = name;
+    if (reading === null) switcher.noFocus();
+    else switcher.focus(reading.processName, reading.title);
+  });
+
   tray = createTray({
     onSignIn: () => log('Sign in: no Spotify config, running with the mock provider.'),
     onResume: () => {
@@ -47,6 +59,7 @@ function main(): void {
     },
     onQuit: () => {
       log('quitting');
+      watcher.stop();
       switcher.dispose();
       tray?.destroy();
       app.quit();
