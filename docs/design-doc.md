@@ -25,6 +25,28 @@
 | D19 | Tolerant 2xx and 403 handling: treat any 2xx as success without parsing the body, and treat `403 Restriction violated` as "not allowed in the current state". | Decided |
 | D20 | `GET /me` allowlist check after login: a 403 "not registered" means the account isn't on the app's allowlist. | Decided |
 
+## 5. Neutral windows
+
+A neutral window is ignored completely (D11). Focusing it never starts, cancels or resets the dwell timer, and never changes the current profile or what's playing. When focus leaves it, switching carries on as if it had never been focused.
+
+**Built-in neutral windows:**
+
+| Window | Why |
+|---|---|
+| `SearchHost.exe` | Start menu and search |
+| `LockApp.exe` | Lock screen; while it has focus the dwell timer pauses (D12) |
+| `ShellExperienceHost.exe`, `ShellHost.exe` | Tray overflow and notification area, which take focus when the user opens playapp's tray icon |
+| `explorer.exe` with title `""`, `Task Switching`, `TaskbarExtendedUIFlyout` or `UnlockingWindow` | Alt-Tab, taskbar flyouts and the unlock animation. File Explorer folder windows are also `explorer.exe` but have other titles, so they are **not** neutral. |
+| No focused window | Nothing to match |
+
+**Also neutral:**
+- **playapp's own process**, so using its tray menu doesn't cancel a dwell. It is the basename of the running executable: `electron.exe` in dev, `playapp.exe` when packaged. So `electron.exe` is never neutral in the packaged build. It can't be in a profile.
+- **The ignore list** (`ignoredApps`). It defaults to `Spotify.exe` (D13), because the music app is a control surface, not an activity. Setting the list replaces the default. An app can't be in both a profile and the ignore list.
+
+**Rules:**
+- Process names are compared case-insensitively.
+- The `explorer.exe` check is the only place a window title is read (D3 still holds for matching profiles). Titles are never stored or logged.
+
 ## Spikes
 
 | Spike | Question | Status |
