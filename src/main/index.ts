@@ -1,7 +1,7 @@
 import { hostname } from 'node:os';
 import path from 'node:path';
-import { app, safeStorage, shell } from 'electron';
-import { accountView, buildAppState } from './app-state.js';
+import { app, safeStorage, shell, systemPreferences } from 'electron';
+import { accentColor, accountView, buildAppState } from './app-state.js';
 import { RecentApps } from './apps/recent-apps.js';
 import { listRunningApps } from './apps/running-apps.js';
 import { resolveClientId } from './config/client-id.js';
@@ -109,9 +109,11 @@ async function main(): Promise<void> {
         startup: startup.view(),
         importNotice: imported.status === 'failed' ? imported.message : null,
         ownProcess,
+        accent: accentColor(systemPreferences.getAccentColor()),
       }),
   });
   hub = stateHub;
+  systemPreferences.on('accent-color-changed', () => stateHub.publish());
 
   // "Keep current music" (D31): in memory only, so a restart starts with switching on.
   let releasingByUser = false;

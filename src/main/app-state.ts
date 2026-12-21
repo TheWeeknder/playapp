@@ -44,6 +44,12 @@ const BUILT_IN_NAMES: Record<string, string> = {
   'shellhost.exe': 'ShellHost.exe',
 };
 
+/** Electron's accent colour ('RRGGBBAA') as '#rrggbb', or null when it isn't one. */
+export function accentColor(raw: string): string | null {
+  const hex = raw.slice(0, 6);
+  return /^[0-9a-f]{6}$/i.test(hex) ? `#${hex.toLowerCase()}` : null;
+}
+
 export function buildAppState(input: {
   profiles: ProfileSummary[];
   settings: SettingsRecord;
@@ -54,6 +60,7 @@ export function buildAppState(input: {
   startup: StartupView;
   importNotice: string | null;
   ownProcess: string;
+  accent: string | null;
 }): AppState {
   return {
     profiles: input.profiles.map(profileView),
@@ -68,5 +75,6 @@ export function buildAppState(input: {
     hold: input.hold,
     startup: input.startup,
     importNotice: input.importNotice,
+    accent: input.accent,
   };
 }

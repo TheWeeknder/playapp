@@ -48,6 +48,8 @@ export type AppState = {
   startup: StartupView;
   /** Set when the one-time skeleton.config.json import failed: the reason, for the user. */
   importNotice: string | null;
+  /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
+  accent: string | null;
 };
 
 /** An app for the app picker: a process name (never a window title) and its description. */

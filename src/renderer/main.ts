@@ -61,6 +61,10 @@ function render(): void {
 }
 
 function receive(app: AppState): void {
+  // CSSOM, not a style attribute: the CSP allows it. Without it, the CSS default blue is used.
+  const rootStyle = document.documentElement.style;
+  if (app.accent === null) rootStyle.removeProperty('--accent-system');
+  else rootStyle.setProperty('--accent-system', app.accent);
   if (ui === null) {
     const idle = { status: 'idle' } as const;
     ui = {

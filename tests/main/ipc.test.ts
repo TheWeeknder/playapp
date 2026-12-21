@@ -72,6 +72,7 @@ beforeEach(() => {
         startup: { available: true, on: startupOn === true },
         importNotice: null,
         ownProcess: 'electron.exe',
+        accent: '#0078d4',
       }),
     recentApps: () => recent.list(),
     runningApps: async () => ['Code.exe', 'ShellHost.exe', 'Slack.exe', 'Electron.exe'],
