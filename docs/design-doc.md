@@ -35,6 +35,10 @@
 | D29 | Profile ids are database integers that are never reused. Logs name profiles by id, never by name. | Built |
 | D30 | Settings bounds: enter dwell 3–120 s, leave dwell 5–600 s, manual-override pause 1–60 min. Checked in the window, the main process and the schema. | Built |
 | D31 | "Keep current music": the user can stop playapp switching, for 30 minutes, 1 hour, 2 hours or until turned off, from the tray or the window. While it's on nothing is sent to Spotify and no wait starts. When it ends (timer or "Let playapp switch again", which Resume also does) the focused app starts the normal wait, and the next play skips the manual-override check. In memory only: a restart starts with switching on. | Built |
+| D32 | One copy of playapp at a time (Electron's single-instance lock). A second copy quits and the first opens its settings window. The lock is per userData folder and exe name, so `npm start` (electron.exe) and the packaged app (playapp.exe) can still run together: quit one first. | Built |
+| D33 | "Sign out" in the window deletes the saved tokens on this PC; the music playing keeps playing. There is no "sign in with another account": `show_dialog` isn't on Spotify's PKCE page, so the window says how to switch (sign out here, sign out of Spotify in the browser, sign in). Spotify has no revoke call for this flow, so playapp stays approved in the account until the user removes its access there. | Built |
+| D34 | "Start playapp when I sign in to Windows": off by default, packaged app only, stored only in Windows' startup list (Electron's login-item settings), never in the database. The checkbox shows whether Windows will really launch it. | Built |
+| D35 | First-run steps: while no profile is active, the Profiles tab shows four steps with ticks. With no profiles at all, the window opens by itself at start. | Built |
 
 ## 5. Neutral windows
 

@@ -147,6 +147,6 @@ Asked for by a user who wants to read or research without the music changing.
 - **`Program Manager`:** still not seen live. In the check-8 diagnostic the desktop showed as `""`, which is already neutral. It's kept in case other setups use it.
 - **Window titles are in the Windows display language.** The neutral `explorer.exe` titles are the English ones; another language or a Windows update may need new entries.
 - **`node:sqlite` is experimental:** re-check it at every Electron major upgrade. The `Db` wrapper is the only file that would change.
-- **There is no sign-out in the window**, and no "sign in with another account". Needed for v1?
+- ~~There is no sign-out in the window, and no "sign in with another account". Needed for v1?~~ **Answered by D33** ([daily-use notes](daily-use.md)): "Sign out" was added; "another account" was left out, and the window says how to switch.
 - **Renamed profiles:** logs use ids only, so old log lines can't be matched to names. A deliberate privacy trade-off.
 - **Recent apps start empty after every launch**, since they're kept in memory only. Typing and "Show running apps" cover the first use.
