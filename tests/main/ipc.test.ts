@@ -29,6 +29,7 @@ let signOuts: number;
 let startupOn: boolean | 'unavailable';
 let testResult: PlayResult;
 let holds: (number | null | 'stop')[];
+let runningAsked: boolean[];
 
 beforeEach(() => {
   db = Db.open(':memory:');
@@ -49,6 +50,7 @@ beforeEach(() => {
   playlistResult = { ok: true, playlists: [{ uri: URI, name: 'Deep work', trackCount: 3 }] };
   testResult = { outcome: 'ok' };
   holds = [];
+  runningAsked = [];
 
   // An auth object that holds real-looking secrets: none of them may ever reach a response.
   const auth = {
@@ -75,7 +77,10 @@ beforeEach(() => {
         accent: '#0078d4',
       }),
     recentApps: () => recent.list(),
-    runningApps: async () => ['Code.exe', 'ShellHost.exe', 'Slack.exe', 'Electron.exe'],
+    runningApps: async (all) => {
+      runningAsked.push(all);
+      return ['Code.exe', 'ShellHost.exe', 'Slack.exe', 'Electron.exe'];
+    },
     playlists: { listPlaylists: async () => playlistResult },
     signIn: async () => {
       signedIn = true;
@@ -206,10 +211,20 @@ describe('handlers', () => {
       { processName: 'msedge.exe', description: null },
       { processName: 'Code.exe', description: null },
     ]);
-    expect(await value(handlers['apps:running'](undefined))).toEqual([
+    expect(await value(handlers['apps:running']({ all: false }))).toEqual([
       { processName: 'Code.exe', description: null },
       { processName: 'Slack.exe', description: null },
     ]);
+  });
+
+  it('running apps: windowed only, or all of them (D39)', async () => {
+    await value(handlers['apps:running']({ all: false }));
+    await value(handlers['apps:running']({ all: true }));
+    expect(runningAsked).toEqual([false, true]);
+    for (const input of [undefined, {}, { all: 'yes' }, { all: 1 }]) {
+      expect((await handlers['apps:running'](input as never)).ok).toBe(false);
+    }
+    expect(() => VALIDATORS['apps:running']({ all: true, extra: 1 })).toThrow(/unknown field/);
   });
 
   it('lists playlists and refreshes the cached name of a linked one', async () => {
@@ -269,6 +284,7 @@ describe('handlers', () => {
       'playback:test': { profileId: p.id },
       'hold:start': { minutes: 60 },
       'startup:set': { on: true },
+      'apps:running': { all: true },
       'profiles:delete': { profileId: p.id },
     };
     const responses: unknown[] = [];

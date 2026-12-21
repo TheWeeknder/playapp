@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RecentApps } from '../../src/main/apps/recent-apps.js';
-import { parseTasklistCsv } from '../../src/main/apps/running-apps.js';
+import { parseProcessNames, parseTasklistCsv } from '../../src/main/apps/running-apps.js';
 
 describe('RecentApps', () => {
   it('keeps the most recent first, deduplicated ignoring case, up to the limit', () => {
@@ -44,5 +44,17 @@ describe('parseTasklistCsv', () => {
 
   it('ignores lines that are not tasklist rows', () => {
     expect(parseTasklistCsv('INFO: No tasks are running which match the specified criteria.')).toEqual([]);
+  });
+});
+
+describe('parseProcessNames (D39)', () => {
+  it('adds .exe, skips blank lines, dedupes ignoring case and sorts', () => {
+    const out = 'msedge\r\nCode\r\n\r\n  code  \r\nApplicationFrameHost\r\nmsedge\r\n';
+    expect(parseProcessNames(out)).toEqual(['ApplicationFrameHost.exe', 'Code.exe', 'msedge.exe']);
+  });
+
+  it('gives an empty list for empty output', () => {
+    expect(parseProcessNames('')).toEqual([]);
+    expect(parseProcessNames('\r\n')).toEqual([]);
   });
 });

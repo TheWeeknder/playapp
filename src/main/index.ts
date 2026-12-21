@@ -3,7 +3,7 @@ import path from 'node:path';
 import { app, safeStorage, shell, systemPreferences } from 'electron';
 import { accentColor, accountView, buildAppState } from './app-state.js';
 import { RecentApps } from './apps/recent-apps.js';
-import { listRunningApps } from './apps/running-apps.js';
+import { listRunningApps, listWindowedApps } from './apps/running-apps.js';
 import { resolveClientId } from './config/client-id.js';
 import { Switcher } from './core/switcher.js';
 import { ConfigService, coreProfileId } from './data/config-service.js';
@@ -180,7 +180,7 @@ async function main(): Promise<void> {
       state: () => stateHub.snapshot(),
       account: () => accountView(music.auth, music.isSigningIn()),
       recentApps: () => recentApps.list(),
-      runningApps: listRunningApps,
+      runningApps: (all) => (all ? listRunningApps() : listWindowedApps()),
       playlists: music.provider,
       signIn: async () => stateHub.setStatus(await music.signIn()),
       signOut: async () => stateHub.setStatus(await music.signOut()),

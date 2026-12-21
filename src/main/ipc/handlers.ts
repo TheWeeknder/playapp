@@ -27,7 +27,7 @@ export type HandlerDeps = {
   state: () => AppState;
   account: () => AccountView;
   recentApps: () => AppChoice[];
-  runningApps: () => Promise<string[]>;
+  runningApps: (all: boolean) => Promise<string[]>;
   playlists: PlaylistSource;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -152,8 +152,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       true,
     ),
     'apps:recent': handler('apps:recent', () => deps.recentApps().filter((a) => pickable(a.processName))),
-    'apps:running': handler('apps:running', async () =>
-      (await deps.runningApps()).filter(pickable).map((processName) => ({ processName, description: null })),
+    'apps:running': handler('apps:running', async ({ all }) =>
+      (await deps.runningApps(all)).filter(pickable).map((processName) => ({ processName, description: null })),
     ),
     'playlists:list': handler('playlists:list', async () => {
       const result = await deps.playlists.listPlaylists();

@@ -56,7 +56,11 @@ type Validators = { [C in Channel]: (input: unknown) => Request<C> };
 export const VALIDATORS: Validators = {
   'state:get': none,
   'apps:recent': none,
-  'apps:running': none,
+  'apps:running': (input) => {
+    const { all } = object(input, ['all']);
+    if (typeof all !== 'boolean') fail('"all" must be true or false.', 'all');
+    return { all };
+  },
   'playlists:list': none,
   'account:sign-in': none,
   'account:sign-out': none,

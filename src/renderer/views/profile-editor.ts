@@ -1,7 +1,16 @@
 import type { AppChoice, ProfileView } from '../../shared/ipc.js';
 import { PLAYLIST_INPUT_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
-import { appCandidates, candidateNote, filterPlaylists, inactiveReason, playlistLabel, trackCountText } from '../model.js';
+import {
+  appCandidates,
+  type Candidate,
+  candidateNote,
+  filterPlaylists,
+  inactiveReason,
+  pageOf,
+  playlistLabel,
+  trackCountText,
+} from '../model.js';
 import type { Actions, Loadable, Ui } from '../ui.js';
 import { errorFor, muted, nonNull } from './common.js';
 
@@ -79,17 +88,61 @@ function appsSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] 
     h('h4', {}, 'Recently focused'),
     candidates(ui, profile, ui.recent, act, 'None yet. Switch to the app you want, then come back here.'),
     h('h4', {}, 'Running now'),
-    ui.running.status === 'idle'
-      ? h('button', { type: 'button', onclick: () => act.loadRunning() }, 'Show running apps')
-      : candidates(ui, profile, ui.running, act, 'No other apps are running.'),
+    ...(ui.running.status === 'idle'
+      ? [h('button', { type: 'button', onclick: () => act.loadRunning(false) }, 'Show running apps')]
+      : runningNow(ui, profile, act)),
   ];
 }
 
-function candidates(ui: Ui, profile: ProfileView, list: Loadable<AppChoice[]>, act: Actions, empty: string): HTMLElement {
+/** Running apps (D39): windowed ones or all of them, a page at a time. */
+function runningNow(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
+  const all = ui.runningAll;
+  const empty = all
+    ? 'No other apps are running.'
+    : 'No other apps have a window open. Open the app first, or show all running apps.';
+  return [
+    candidates(ui, profile, ui.running, act, empty, true),
+    h(
+      'div',
+      { class: 'row' },
+      h(
+        'button',
+        { type: 'button', class: 'link', onclick: () => act.loadRunning(!all) },
+        all ? 'Show only apps with a window' : 'Show all running apps',
+      ),
+      h('button', { type: 'button', class: 'link', onclick: () => act.loadRunning(all) }, 'Reload'),
+    ),
+  ];
+}
+
+function candidates(
+  ui: Ui,
+  profile: ProfileView,
+  list: Loadable<AppChoice[]>,
+  act: Actions,
+  empty: string,
+  paged = false,
+): HTMLElement {
   if (list.status === 'idle' || list.status === 'loading') return muted('Loading…');
   if (list.status === 'failed') return h('p', { class: 'error' }, list.message);
-  const items = appCandidates(list.value, profile.id, ui.app.profiles, ui.app.settings.ignoredApps);
-  if (items.length === 0) return muted(empty);
+  const all = appCandidates(list.value, profile.id, ui.app.profiles, ui.app.settings.ignoredApps);
+  if (all.length === 0) return muted(empty);
+  if (!paged) return candidateList(all, act);
+  const shown = pageOf(all, ui.runningPage);
+  return h('div', {}, candidateList(shown.items, act), shown.pages > 1 ? pager(shown.page, shown.pages, act) : null);
+}
+
+function pager(page: number, pages: number, act: Actions): HTMLElement {
+  return h(
+    'div',
+    { class: 'row pager' },
+    h('button', { type: 'button', disabled: page === 0, onclick: () => act.showRunningPage(page - 1) }, 'Previous'),
+    h('span', { class: 'muted', role: 'status' }, `Page ${page + 1} of ${pages}`),
+    h('button', { type: 'button', disabled: page === pages - 1, onclick: () => act.showRunningPage(page + 1) }, 'Next'),
+  );
+}
+
+function candidateList(items: Candidate[], act: Actions): HTMLElement {
   return h(
     'ul',
     { class: 'list' },

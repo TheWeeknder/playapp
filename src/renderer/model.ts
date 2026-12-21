@@ -90,6 +90,19 @@ export function candidateNote(state: CandidateState): string | null {
   }
 }
 
+/** How many running apps one page shows (D39). */
+export const PAGE_SIZE = 10;
+
+/**
+ * One page of a list, counted from 0. The page is clamped, so a list that got shorter never
+ * shows an empty page; an empty list is one empty page.
+ */
+export function pageOf<T>(items: readonly T[], page: number, size = PAGE_SIZE): { items: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const shown = Math.min(Math.max(0, Math.floor(page)), pages - 1);
+  return { items: items.slice(shown * size, (shown + 1) * size), page: shown, pages };
+}
+
 /** Playlists whose name contains the query, ignoring case and surrounding spaces. */
 export function filterPlaylists(playlists: readonly PlaylistChoiceView[], query: string): PlaylistChoiceView[] {
   const q = query.trim().toLowerCase();

@@ -10,6 +10,7 @@ import {
   settingsChange,
   candidateNote,
   filterPlaylists,
+  pageOf,
   inactiveReason,
   playlistLabel,
   profileSummary,
@@ -236,5 +237,26 @@ describe('first-run steps (D35)', () => {
     expect(showSetup([])).toBe(true);
     expect(showSetup([profile(1, 'a', ['Code.exe'])])).toBe(true);
     expect(showSetup([profile(1, 'a'), profile(2, 'b', ['Code.exe'], playlist)])).toBe(false);
+  });
+});
+
+describe('pageOf (D39)', () => {
+  const items = Array.from({ length: 23 }, (_, i) => i);
+
+  it('cuts the list into pages of the given size', () => {
+    expect(pageOf(items, 0)).toEqual({ items: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], page: 0, pages: 3 });
+    expect(pageOf(items, 1).items).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    expect(pageOf(items, 2)).toEqual({ items: [20, 21, 22], page: 2, pages: 3 });
+    expect(pageOf(items, 1, 5)).toEqual({ items: [5, 6, 7, 8, 9], page: 1, pages: 5 });
+  });
+
+  it('clamps a page past either end', () => {
+    expect(pageOf(items, 7).page).toBe(2);
+    expect(pageOf(items, -1).page).toBe(0);
+    expect(pageOf(items.slice(0, 10), 1)).toEqual({ items: items.slice(0, 10), page: 0, pages: 1 });
+  });
+
+  it('an empty list is one empty page', () => {
+    expect(pageOf([], 3)).toEqual({ items: [], page: 0, pages: 1 });
   });
 });

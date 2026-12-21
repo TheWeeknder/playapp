@@ -31,6 +31,9 @@ export type Ui = {
   confirmDelete: boolean;
   recent: Loadable<AppChoice[]>;
   running: Loadable<AppChoice[]>;
+  /** What the Running now list shows (D39): every process or windowed apps, and its page. */
+  runningAll: boolean;
+  runningPage: number;
   playlists: Loadable<PlaylistChoiceView[]>;
   /** The open profile's last test playback: the tray-style status, e.g. "Playing". */
   test: Loadable<string>;
@@ -50,7 +53,9 @@ export type Actions = {
   /** Without a name: the typed one. */
   addApp(processName?: string): void;
   removeApp(processName: string): void;
-  loadRunning(): void;
+  /** all: every running process; otherwise only apps with a window (D39). Back to page 1. */
+  loadRunning(all: boolean): void;
+  showRunningPage(page: number): void;
   loadPlaylists(): void;
   /** Without arguments: the pasted link or URI. */
   setPlaylist(choice?: PlaylistChoiceView): void;

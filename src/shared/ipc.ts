@@ -75,7 +75,8 @@ export interface IpcApi {
   'ignored:add': { request: { processName: string }; response: SettingsView };
   'ignored:remove': { request: { processName: string }; response: SettingsView };
   'apps:recent': { request: undefined; response: AppChoice[] };
-  'apps:running': { request: undefined; response: AppChoice[] };
+  /** all: every process in the session; otherwise only apps with a window (D39). */
+  'apps:running': { request: { all: boolean }; response: AppChoice[] };
   'playlists:list': { request: undefined; response: PlaylistChoiceView[] };
   'account:sign-in': { request: undefined; response: AccountView };
   /** Deletes the saved sign-in on this PC (D33). */

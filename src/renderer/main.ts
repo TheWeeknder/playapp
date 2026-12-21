@@ -78,6 +78,8 @@ function receive(app: AppState): void {
       confirmDelete: false,
       recent: idle,
       running: idle,
+      runningAll: false,
+      runningPage: 0,
       playlists: idle,
       test: idle,
       settingDrafts: {},
@@ -97,6 +99,8 @@ function resetEditor(state: Ui, selectedId: number | null): void {
   state.confirmDelete = false;
   state.error = null;
   state.running = { status: 'idle' };
+  state.runningAll = false;
+  state.runningPage = 0;
   state.test = { status: 'idle' };
 }
 
@@ -200,13 +204,21 @@ const actions: Actions = {
     const profileId = selectedId();
     if (profileId !== null) await change('apps', 'profiles:remove-app', { profileId, processName });
   },
-  loadRunning() {
+  loadRunning(all) {
+    if (ui === null) return;
+    ui.runningAll = all;
+    ui.runningPage = 0;
     void load(
-      () => invoke('apps:running', undefined),
+      () => invoke('apps:running', { all }),
       (value) => {
         if (ui) ui.running = value;
       },
     );
+  },
+  showRunningPage(page) {
+    if (ui === null) return;
+    ui.runningPage = page;
+    render();
   },
   loadPlaylists() {
     void load(
