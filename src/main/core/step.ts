@@ -6,6 +6,8 @@ import type { Config, Effect, Input, State, StepResult } from './types.js';
 export function initialState(): State {
   return {
     currentProfileId: null,
+    currentPlaylistId: null,
+    focusedApp: null,
     focusedProfileId: null,
     candidate: null,
     pausedUntil: null,
@@ -39,9 +41,20 @@ function fireDueDeadlines(state: State, now: number, config: Config, effects: Ef
       state = reevaluate({ ...state, pausedUntil: null }, pauseEnd, config);
     } else if (state.candidate !== null) {
       // The candidate stayed focused for its whole dwell: it becomes the current profile.
-      const profileId = state.candidate.profileId;
-      effects.push(playEffect(profileId, config));
-      state = withDeadline({ ...state, currentProfileId: profileId, candidate: null });
+      const candidateId = state.candidate.profileId;
+      const profile = config.profiles.find((p) => p.id === candidateId);
+      if (profile === undefined) {
+        // Its profile was deleted (D23): drop the candidate, never play it.
+        state = withDeadline({ ...state, candidate: null });
+        continue;
+      }
+      effects.push({ type: 'play', profileId: profile.id, playlistId: profile.playlistId });
+      state = withDeadline({
+        ...state,
+        currentProfileId: profile.id,
+        currentPlaylistId: profile.playlistId,
+        candidate: null,
+      });
     }
   }
   return state;
@@ -57,8 +70,9 @@ function applyInput(state: State, input: Input, config: Config): State {
       // Neutral windows are otherwise ignored. ('none' is always neutral; the second
       // check only tells TypeScript that `input` is a 'focus' input below.)
       if (isNeutral(input, config) || input.kind === 'none') return next;
-      const focusedProfileId = config.profileByApp.get(appKey(input.processName)) ?? null;
-      return reevaluate({ ...next, focusedProfileId }, input.timestamp, config);
+      const focusedApp = appKey(input.processName);
+      const focusedProfileId = config.profileByApp.get(focusedApp) ?? null;
+      return reevaluate({ ...next, focusedApp, focusedProfileId }, input.timestamp, config);
     }
     case 'manualOverride':
       // Pause auto-switching (a second override restarts the pause). Any pending candidate is dropped.
@@ -78,13 +92,42 @@ function applyInput(state: State, input: Input, config: Config): State {
         return withDeadline({
           ...state,
           currentProfileId: null,
+          currentPlaylistId: null,
           pausedUntil: input.timestamp + config.manualOverrideMs,
           candidate: null,
         });
       }
       // Failed: nothing of ours is playing. No retry now; the next linked focus starts a fresh dwell.
-      return withDeadline({ ...state, currentProfileId: null });
+      return withDeadline({ ...state, currentProfileId: null, currentPlaylistId: null });
+    case 'configChanged':
+      return applyConfigChange(state, input.timestamp, config);
   }
+}
+
+/**
+ * Profiles or settings were edited while running (D23). `config` is the new one. Nothing is ever
+ * sent from here: the change takes effect through the normal dwell rules.
+ * - The last focused app is mapped again: it may now be unlinked or belong to another profile.
+ * - A pending candidate keeps its deadline only if that app still maps to the same profile.
+ * - The playing profile is forgotten (currentProfileId = null) if it was deleted or its playlist
+ *   changed, so focusing its app plays the new playlist after the enter dwell. What's playing in
+ *   Spotify is left alone.
+ * - New timings apply from the next dwell or pause; existing deadlines and the pause are kept.
+ */
+function applyConfigChange(state: State, now: number, config: Config): State {
+  const current = config.profiles.find((p) => p.id === state.currentProfileId);
+  const keepCurrent = current !== undefined && current.playlistId === state.currentPlaylistId;
+  const focusedProfileId = state.focusedApp === null ? null : (config.profileByApp.get(state.focusedApp) ?? null);
+  return reevaluate(
+    {
+      ...state,
+      currentProfileId: keepCurrent ? state.currentProfileId : null,
+      currentPlaylistId: keepCurrent ? state.currentPlaylistId : null,
+      focusedProfileId,
+    },
+    now,
+    config,
+  );
 }
 
 /**
@@ -131,10 +174,4 @@ function reevaluate(state: State, now: number, config: Config): State {
 function withDeadline(state: State): State {
   const dwellDeadline = state.lockedSince === null ? state.candidate?.deadline : undefined;
   return { ...state, nextDeadline: state.pausedUntil ?? dwellDeadline ?? null };
-}
-
-function playEffect(profileId: string, config: Config): Effect {
-  const profile = config.profiles.find((p) => p.id === profileId);
-  if (profile === undefined) throw new Error(`Unknown profile "${profileId}".`);
-  return { type: 'play', profileId, playlistId: profile.playlistId };
 }

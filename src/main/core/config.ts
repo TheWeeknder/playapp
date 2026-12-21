@@ -1,3 +1,4 @@
+import { NEUTRAL_APPS } from './neutral-apps.js';
 import type { Config, ProfileConfig } from './types.js';
 
 export type ConfigInput = {
@@ -46,6 +47,11 @@ export function createConfig(input: ConfigInput): Config {
       const key = appKey(app);
       if (key === ownProcess) {
         throw new Error(`App "${app}" is playapp itself and can't be in profile "${profile.id}".`);
+      }
+      if (NEUTRAL_APPS.has(key)) {
+        throw new Error(
+          `App "${app}" is a Windows shell window that playapp always ignores, so it can't be in profile "${profile.id}".`,
+        );
       }
       if (ignoredApps.has(key)) {
         throw new Error(

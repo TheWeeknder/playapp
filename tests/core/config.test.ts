@@ -75,3 +75,15 @@ describe('14. case-insensitive process names (config lookup)', () => {
     expect(config.profileByApp.get('ms-teams.exe')).toBe('productivity');
   });
 });
+
+describe('built-in neutral windows can not be linked', () => {
+  it.each(['SearchHost.exe', 'lockapp.exe', 'ShellExperienceHost.exe', 'SHELLHOST.EXE'])('rejects %s', (app) => {
+    expect(() => createConfig({ profiles: [{ id: 'p', playlistId: 'x', apps: [app] }] })).toThrow(
+      `App "${app}" is a Windows shell window that playapp always ignores, so it can't be in profile "p".`,
+    );
+  });
+
+  it('allows explorer.exe: only some of its windows are neutral', () => {
+    expect(() => createConfig({ profiles: [{ id: 'p', playlistId: 'x', apps: ['explorer.exe'] }] })).not.toThrow();
+  });
+});

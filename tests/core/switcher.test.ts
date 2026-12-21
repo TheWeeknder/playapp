@@ -75,3 +75,30 @@ describe('15. Switcher + FakeScheduler', () => {
     expect(scheduler.pendingTimers).toBe(0);
   });
 });
+
+describe('Switcher.updateConfig (D23)', () => {
+  it('re-arms the timer from the new state: a moved app restarts the dwell from the edit', () => {
+    const { scheduler, switcher, played } = setup();
+    switcher.focus('Code.exe', '<redacted>'); // focus due at 10 000
+    scheduler.advanceBy(4_000);
+    switcher.updateConfig(
+      createConfig({
+        profiles: TEST_PROFILES.map((p) =>
+          p.id === 'focus' ? { ...p, apps: ['WindowsTerminal.exe'] } : p.id === 'gaming' ? { ...p, apps: [...p.apps, 'Code.exe'] } : p,
+        ),
+      }),
+    );
+    expect(scheduler.pendingTimers).toBe(1);
+    scheduler.advanceBy(9_999);
+    expect(played).toEqual([]);
+    scheduler.advanceBy(1);
+    expect(played).toEqual([{ profileId: 'gaming', at: 14_000 }]);
+  });
+
+  it('is ignored after dispose', () => {
+    const { scheduler, switcher } = setup();
+    switcher.dispose();
+    switcher.updateConfig(config);
+    expect(scheduler.pendingTimers).toBe(0);
+  });
+});

@@ -1,17 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { createConfig } from '../../src/main/core/config.js';
 import { initialState, step } from '../../src/main/core/step.js';
-import type { Input, PlayOutcome, State } from '../../src/main/core/types.js';
+import type { Config, Input, PlayOutcome, State } from '../../src/main/core/types.js';
 import { TEST_PROFILES } from './helpers/profiles.js';
 
 // synthetic: random input sequences. Short timings so deadlines fire often.
-const config = createConfig({
-  profiles: TEST_PROFILES,
-  enterDwellMs: 1_000,
-  leaveDwellMs: 3_000,
-  manualOverrideMs: 5_000,
-  ownProcess: 'electron.exe',
-});
+const timings = { enterDwellMs: 1_000, leaveDwellMs: 3_000, manualOverrideMs: 5_000, ownProcess: 'electron.exe' };
+const config = createConfig({ profiles: TEST_PROFILES, ...timings });
+
+// Edited configs that a random configChanged input switches to (D23).
+const CONFIGS: Config[] = [
+  config,
+  createConfig({ profiles: TEST_PROFILES.filter((p) => p.id !== 'focus'), ...timings }), // deleted
+  createConfig({
+    profiles: TEST_PROFILES.map((p) => (p.id === 'focus' ? { ...p, playlistId: 'pl-focus-2' } : p)),
+    ...timings,
+  }), // new playlist
+  createConfig({
+    profiles: TEST_PROFILES.map((p) =>
+      p.id === 'focus' ? { ...p, apps: ['WindowsTerminal.exe'] } : p.id === 'gaming' ? { ...p, apps: [...p.apps, 'Code.exe'] } : p,
+    ),
+    ...timings,
+    leaveDwellMs: 2_000,
+  }), // app moved, faster leave dwell
+];
 
 const APPS = [
   'Code.exe', 'code.exe', 'WindowsTerminal.exe', 'RobloxPlayerBeta.exe', 'ms-teams.exe',
@@ -20,7 +32,7 @@ const APPS = [
 ];
 const EXPLORER_TITLES = ['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Downloads'];
 const KINDS: Input['kind'][] = [
-  'focus', 'focus', 'focus', 'none', 'tick', 'manualOverride', 'resumeAuto', 'playResult',
+  'focus', 'focus', 'focus', 'none', 'tick', 'manualOverride', 'resumeAuto', 'playResult', 'configChanged',
 ];
 const PROFILE_IDS = ['focus', 'gaming', 'productivity'];
 const OUTCOMES: PlayOutcome[] = ['ok', 'overridden', 'failed'];
@@ -48,25 +60,30 @@ function randomInput(random: () => number, timestamp: number): Input {
 }
 
 describe('property: random input sequences', () => {
-  it('step() never throws, never plays the current profile, and nextDeadline is never in the past', () => {
+  it('step() never throws, never plays the current profile, plays only profiles that exist, and nextDeadline is never in the past', () => {
     const random = seededRandom(20261217);
 
     for (let sequence = 0; sequence < 1_000; sequence++) {
       let state: State = initialState();
+      let active = config;
       let timestamp = 0;
 
       for (let i = 0; i < 60; i++) {
         timestamp += Math.floor(random() * 4_000); // sometimes 0: identical timestamps
         const input = randomInput(random, timestamp);
-        const { state: next, effects } = step(state, input, config);
+        if (input.kind === 'configChanged') active = CONFIGS[Math.floor(random() * CONFIGS.length)] as Config;
+        const { state: next, effects } = step(state, input, active);
 
         let playing = state.currentProfileId;
         for (const effect of effects) {
           expect(effect.profileId).not.toBe(playing);
+          expect(active.profiles.find((p) => p.id === effect.profileId)?.playlistId).toBe(effect.playlistId);
           playing = effect.profileId;
         }
-        // A failed or overridden playResult may reset it to null; nothing else changes it.
-        if (input.kind === 'playResult' && next.currentProfileId === null) playing = null;
+        // A failed or overridden playResult, or a config edit (D23), may reset it to null; nothing else changes it.
+        if ((input.kind === 'playResult' || input.kind === 'configChanged') && next.currentProfileId === null) {
+          playing = null;
+        }
         expect(next.currentProfileId).toBe(playing);
         if (next.nextDeadline !== null) expect(next.nextDeadline).toBeGreaterThanOrEqual(timestamp);
 

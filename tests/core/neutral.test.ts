@@ -22,7 +22,7 @@ describe('isNeutral', () => {
     },
   );
 
-  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow'])(
+  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager'])(
     'explorer.exe with title "%s" is neutral',
     (title) => {
       expect(isNeutral(focus('explorer.exe', title), config)).toBe(true);
@@ -76,4 +76,22 @@ describe('ignore list', () => {
     expect(isNeutral(focus('discord.exe'), custom)).toBe(true);
     expect(isNeutral(focus('Spotify.exe'), custom)).toBe(false);
   });
+});
+
+describe('linking explorer.exe (File Explorer)', () => {
+  const linked = createConfig({
+    profiles: [...TEST_PROFILES, { id: 'files', playlistId: 'pl-files', apps: ['explorer.exe'] }],
+  });
+
+  it('a File Explorer folder window counts as the linked app', () => {
+    expect(isNeutral(focus('explorer.exe', 'Downloads'), linked)).toBe(false);
+    expect(linked.profileByApp.get('explorer.exe')).toBe('files');
+  });
+
+  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager'])(
+    'the taskbar, desktop and overlays (title "%s") stay neutral even when explorer.exe is linked',
+    (title) => {
+      expect(isNeutral(focus('explorer.exe', title), linked)).toBe(true);
+    },
+  );
 });

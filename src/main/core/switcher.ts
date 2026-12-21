@@ -18,7 +18,7 @@ export class Switcher {
   private state = initialState();
   private timer: TimerHandle | undefined;
   private disposed = false;
-  private readonly config: Config;
+  private config: Config;
   private readonly scheduler: Scheduler;
   private readonly onEffect: (effect: Effect) => void;
 
@@ -42,6 +42,13 @@ export class Switcher {
 
   resumeAuto(): void {
     this.send({ kind: 'resumeAuto', timestamp: this.scheduler.now() });
+  }
+
+  /** Profiles or settings changed while running: switch to `config` and apply the D23 rule. */
+  updateConfig(config: Config): void {
+    if (this.disposed) return;
+    this.config = config;
+    this.send({ kind: 'configChanged', timestamp: this.scheduler.now() });
   }
 
   /** Report what the music provider did with a play effect. */

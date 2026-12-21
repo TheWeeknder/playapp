@@ -9,7 +9,8 @@ export type Input =
   | { kind: 'tick'; timestamp: number } // time passes, nothing else happens
   | { kind: 'manualOverride'; timestamp: number } // user took control: pause auto-switching
   | { kind: 'resumeAuto'; timestamp: number } // end the pause early
-  | { kind: 'playResult'; profileId: string; outcome: PlayOutcome; timestamp: number }; // what the music provider did with a play effect
+  | { kind: 'playResult'; profileId: string; outcome: PlayOutcome; timestamp: number } // what the music provider did with a play effect
+  | { kind: 'configChanged'; timestamp: number }; // profiles or settings were edited: step() now gets the new config (D23)
 
 /**
  * How a play effect ended: 'ok' = playing; 'overridden' = the user's own music is playing, so
@@ -42,6 +43,8 @@ export type Candidate = { profileId: string; deadline: number };
 /** Plain data only. Titles are never stored here. */
 export type State = {
   currentProfileId: string | null; // whose playlist is playing (null = nothing yet)
+  currentPlaylistId: string | null; // the playlist sent for currentProfileId (null when that is null)
+  focusedApp: string | null; // lower-case process name of the last non-neutral focus (never a title)
   focusedProfileId: string | null; // profile of the last non-neutral focus (null = unlinked or unknown)
   candidate: Candidate | null;
   pausedUntil: number | null; // end of a manual override
