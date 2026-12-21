@@ -93,7 +93,8 @@ button.danger {
   border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 }
 
-.list li > :last-child {
+/* The last item (a button or note) goes right, but only when the row has more than one item. */
+.list li > :last-child:not(:first-child) {
   margin-left: auto;
 }
 
