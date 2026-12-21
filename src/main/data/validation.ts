@@ -1,6 +1,7 @@
 import { PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
 
-export type ErrorCode = 'invalid' | 'conflict' | 'notFound';
+/** 'unavailable': the music service can't do it right now (signed out, Spotify closed, ...). */
+export type ErrorCode = 'invalid' | 'conflict' | 'notFound' | 'unavailable';
 
 /** A user-facing error: `message` is shown as-is in the settings window. */
 export class ValidationError extends Error {

@@ -1,0 +1,166 @@
+import type { AccountView, AppChoice, AppState, Channel, Request, Response, Result } from '../../shared/ipc.js';
+import { profileView, settingsView } from '../app-state.js';
+import { appKey } from '../core/config.js';
+import { NEUTRAL_APPS } from '../core/neutral-apps.js';
+import { coreProfileId } from '../data/config-service.js';
+import type { ProfileService } from '../data/profile-service.js';
+import type { SettingsService } from '../data/settings-service.js';
+import { ValidationError } from '../data/validation.js';
+import type { FailReason, PlaylistSource, PlayResult } from '../music/music-provider.js';
+import { statusFor } from '../play-controller.js';
+import { VALIDATORS } from './validate.js';
+
+/** Everything the handlers need, passed in so they can be tested without Electron. */
+export type HandlerDeps = {
+  profiles: ProfileService;
+  settings: SettingsService;
+  state: () => AppState;
+  account: () => AccountView;
+  recentApps: () => AppChoice[];
+  runningApps: () => Promise<string[]>;
+  playlists: PlaylistSource;
+  signIn: () => Promise<void>;
+  testPlayback: (coreProfileId: string, playlistUri: string) => Promise<PlayResult>;
+  ownProcess: string;
+  /** Called after every successful change: pushes the new state to the window and the tray. */
+  changed: () => void;
+  log: (message: string) => void;
+};
+
+export type Handlers = { [C in Channel]: (input: unknown) => Promise<Result<Response<C>>> };
+
+const FAILURE_MESSAGES: Record<FailReason, string> = {
+  signedOut: 'Sign in to Spotify first.',
+  spotifyNotOpen: 'Open the Spotify app on this PC, then try again.',
+  premiumRequired: 'Playback needs Spotify Premium.',
+  notAllowlisted: "This Spotify account isn't allowed to use playapp yet: it must be added to the app in the Spotify developer dashboard.",
+  notAllowedNow: "Spotify doesn't allow that right now.",
+  error: "Spotify didn't answer as expected. Details are in playapp.log.",
+};
+
+/**
+ * One handler per channel. Each validates its input, calls a service, and returns a Result:
+ * user-facing errors as their message, anything unexpected as a generic message (and a log line).
+ * Handlers never throw, so no stack trace ever reaches the window.
+ */
+export function createHandlers(deps: HandlerDeps): Handlers {
+  const { profiles, settings } = deps;
+
+  function handler<C extends Channel>(
+    channel: C,
+    fn: (request: Request<C>) => Response<C> | Promise<Response<C>>,
+    changes = false,
+  ): (input: unknown) => Promise<Result<Response<C>>> {
+    return async (input) => {
+      try {
+        const request = VALIDATORS[channel](input) as Request<C>;
+        const value = await fn(request);
+        if (changes) deps.changed();
+        return { ok: true, value };
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          return {
+            ok: false,
+            error: { code: error.code, message: error.message, ...(error.field ? { field: error.field } : {}) },
+          };
+        }
+        deps.log(`ipc ${channel} failed: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'}`);
+        return { ok: false, error: { code: 'internal', message: 'Something went wrong. Details are in playapp.log.' } };
+      }
+    };
+  }
+
+  /** Apps that can be picked: never the built-in neutral windows or playapp itself. */
+  const pickable = (app: string) => !NEUTRAL_APPS.has(appKey(app)) && appKey(app) !== appKey(deps.ownProcess);
+  const currentSettings = () => settingsView(settings.get(), settings.ignoredApps());
+  const unavailable = (reason: FailReason) => new ValidationError('unavailable', FAILURE_MESSAGES[reason]);
+
+  return {
+    'state:get': handler('state:get', () => deps.state()),
+    'profiles:create': handler('profiles:create', ({ name }) => profileView(profiles.create(name)), true),
+    'profiles:rename': handler(
+      'profiles:rename',
+      ({ profileId, name }) => profileView(profiles.rename(profileId, name)),
+      true,
+    ),
+    'profiles:delete': handler(
+      'profiles:delete',
+      ({ profileId }) => {
+        profiles.delete(profileId);
+        return null;
+      },
+      true,
+    ),
+    'profiles:add-app': handler(
+      'profiles:add-app',
+      ({ profileId, processName }) => profileView(profiles.addApp(profileId, processName)),
+      true,
+    ),
+    'profiles:remove-app': handler(
+      'profiles:remove-app',
+      ({ profileId, processName }) => profileView(profiles.removeApp(profileId, processName)),
+      true,
+    ),
+    'profiles:set-playlist': handler(
+      'profiles:set-playlist',
+      ({ profileId, playlist, name }) => profileView(profiles.setPlaylist(profileId, playlist, name)),
+      true,
+    ),
+    'settings:update': handler(
+      'settings:update',
+      (request) => {
+        settings.update({
+          ...(request.enterDwellSec === undefined ? {} : { enterDwellMs: request.enterDwellSec * 1000 }),
+          ...(request.leaveDwellSec === undefined ? {} : { leaveDwellMs: request.leaveDwellSec * 1000 }),
+          ...(request.overrideMin === undefined ? {} : { manualOverrideMs: request.overrideMin * 60_000 }),
+        });
+        return currentSettings();
+      },
+      true,
+    ),
+    'ignored:add': handler(
+      'ignored:add',
+      ({ processName }) => {
+        settings.addIgnored(processName);
+        return currentSettings();
+      },
+      true,
+    ),
+    'ignored:remove': handler(
+      'ignored:remove',
+      ({ processName }) => {
+        settings.removeIgnored(processName);
+        return currentSettings();
+      },
+      true,
+    ),
+    'apps:recent': handler('apps:recent', () => deps.recentApps().filter((a) => pickable(a.processName))),
+    'apps:running': handler('apps:running', async () =>
+      (await deps.runningApps()).filter(pickable).map((processName) => ({ processName, description: null })),
+    ),
+    'playlists:list': handler('playlists:list', async () => {
+      const result = await deps.playlists.listPlaylists();
+      if (!result.ok) throw unavailable(result.reason);
+      // Refresh the cached names of linked playlists (display only, never logged).
+      if (profiles.refreshPlaylistNames(result.playlists) > 0) deps.changed();
+      return result.playlists;
+    }),
+    'account:sign-in': handler(
+      'account:sign-in',
+      async () => {
+        await deps.signIn();
+        return deps.account();
+      },
+      true,
+    ),
+    'playback:test': handler('playback:test', async ({ profileId }) => {
+      const profile = profiles.list().find((p) => p.id === profileId);
+      if (profile === undefined) throw new ValidationError('notFound', 'That profile no longer exists.');
+      if (profile.playlist === null) {
+        throw new ValidationError('invalid', 'Pick a playlist for this profile first.', 'playlist');
+      }
+      const result = await deps.testPlayback(coreProfileId(profile.id), profile.playlist.uri);
+      return { status: statusFor(profile.name, result) };
+    }),
+  };
+}

@@ -1,0 +1,109 @@
+/**
+ * The settings window's API: what the preload exposes as `window.playapp`, and what the main
+ * process handles. Types only (plus the channel list), shared by main, preload and renderer.
+ * Nothing here can carry a token: views are built from these types, never from auth objects.
+ */
+
+export type ErrorCode = 'invalid' | 'conflict' | 'notFound' | 'unavailable' | 'internal';
+
+export type Result<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: ErrorCode; message: string; field?: string } };
+
+export type ProfileView = {
+  id: number;
+  name: string;
+  apps: string[];
+  playlist: { uri: string; name: string | null } | null;
+  /** false until the profile has at least one app and a playlist (D24) */
+  active: boolean;
+};
+
+export type SettingsView = {
+  enterDwellSec: number;
+  leaveDwellSec: number;
+  overrideMin: number;
+  ignoredApps: string[];
+};
+
+export type AccountView = {
+  mode: 'mock' | 'spotify';
+  status: 'mock' | 'signedOut' | 'signingIn' | 'signedIn';
+};
+
+export type AppState = {
+  profiles: ProfileView[];
+  settings: SettingsView;
+  /** Fixed system entries the user can't remove or link (design doc section 5). */
+  neutral: { builtIn: string[]; explorerOverlays: string[]; ownProcess: string };
+  account: AccountView;
+  trayStatus: string;
+  /** Set when the one-time skeleton.config.json import failed: the reason, for the user. */
+  importNotice: string | null;
+};
+
+/** An app for the app picker: a process name (never a window title) and its description. */
+export type AppChoice = { processName: string; description: string | null };
+
+export type PlaylistChoiceView = { uri: string; name: string; trackCount: number | null };
+
+export interface IpcApi {
+  'state:get': { request: undefined; response: AppState };
+  'profiles:create': { request: { name: string }; response: ProfileView };
+  'profiles:rename': { request: { profileId: number; name: string }; response: ProfileView };
+  'profiles:delete': { request: { profileId: number }; response: null };
+  'profiles:add-app': { request: { profileId: number; processName: string }; response: ProfileView };
+  'profiles:remove-app': { request: { profileId: number; processName: string }; response: ProfileView };
+  'profiles:set-playlist': {
+    request: { profileId: number; playlist: string; name?: string | null };
+    response: ProfileView;
+  };
+  'settings:update': {
+    request: { enterDwellSec?: number; leaveDwellSec?: number; overrideMin?: number };
+    response: SettingsView;
+  };
+  'ignored:add': { request: { processName: string }; response: SettingsView };
+  'ignored:remove': { request: { processName: string }; response: SettingsView };
+  'apps:recent': { request: undefined; response: AppChoice[] };
+  'apps:running': { request: undefined; response: AppChoice[] };
+  'playlists:list': { request: undefined; response: PlaylistChoiceView[] };
+  'account:sign-in': { request: undefined; response: AccountView };
+  'playback:test': { request: { profileId: number }; response: { status: string } };
+}
+
+export type Channel = keyof IpcApi;
+export type Request<C extends Channel> = IpcApi[C]['request'];
+export type Response<C extends Channel> = IpcApi[C]['response'];
+
+/** Every channel, in one list: the main process registers exactly these. */
+export const CHANNELS = [
+  'state:get',
+  'profiles:create',
+  'profiles:rename',
+  'profiles:delete',
+  'profiles:add-app',
+  'profiles:remove-app',
+  'profiles:set-playlist',
+  'settings:update',
+  'ignored:add',
+  'ignored:remove',
+  'apps:recent',
+  'apps:running',
+  'playlists:list',
+  'account:sign-in',
+  'playback:test',
+] as const satisfies readonly Channel[];
+
+// Compile-time check that CHANNELS lists every channel of IpcApi.
+type Missing = Exclude<Channel, (typeof CHANNELS)[number]>;
+const allChannelsListed: Missing extends never ? true : Missing = true;
+void allChannelsListed;
+
+/** Main -> window push, sent after every change. */
+export const STATE_CHANGED = 'state:changed';
+
+/** `window.playapp` in the settings window. */
+export type PlayappApi = {
+  invoke<C extends Channel>(channel: C, request: Request<C>): Promise<Result<Response<C>>>;
+  onStateChanged(listener: (state: AppState) => void): void;
+};

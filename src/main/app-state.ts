@@ -1,0 +1,67 @@
+import type { AccountView, AppState, ProfileView, SettingsView } from '../shared/ipc.js';
+import { NEUTRAL_APPS, NEUTRAL_EXPLORER_TITLES } from './core/neutral-apps.js';
+import type { ProfileSummary } from './data/profile-service.js';
+import type { SettingsRecord } from './data/repositories.js';
+
+export function profileView(p: ProfileSummary): ProfileView {
+  return {
+    id: p.id,
+    name: p.name,
+    apps: [...p.apps],
+    playlist: p.playlist ? { uri: p.playlist.uri, name: p.playlist.name } : null,
+    active: p.active,
+  };
+}
+
+export function settingsView(settings: SettingsRecord, ignoredApps: string[]): SettingsView {
+  return {
+    enterDwellSec: settings.enterDwellMs / 1000,
+    leaveDwellSec: settings.leaveDwellMs / 1000,
+    overrideMin: settings.manualOverrideMs / 60_000,
+    ignoredApps: [...ignoredApps],
+  };
+}
+
+/**
+ * The account as the window may see it. Takes only `isSignedIn`, so no token, email or other
+ * account detail can end up in a view.
+ */
+export function accountView(
+  auth: { isSignedIn(): boolean } | null,
+  signingIn: boolean,
+): AccountView {
+  if (auth === null) return { mode: 'mock', status: 'mock' };
+  if (signingIn) return { mode: 'spotify', status: 'signingIn' };
+  return { mode: 'spotify', status: auth.isSignedIn() ? 'signedIn' : 'signedOut' };
+}
+
+/** Readable names for the fixed system entries (section 5): shown read-only in the window. */
+const BUILT_IN_NAMES: Record<string, string> = {
+  'searchhost.exe': 'SearchHost.exe',
+  'lockapp.exe': 'LockApp.exe',
+  'shellexperiencehost.exe': 'ShellExperienceHost.exe',
+  'shellhost.exe': 'ShellHost.exe',
+};
+
+export function buildAppState(input: {
+  profiles: ProfileSummary[];
+  settings: SettingsRecord;
+  ignoredApps: string[];
+  account: AccountView;
+  trayStatus: string;
+  importNotice: string | null;
+  ownProcess: string;
+}): AppState {
+  return {
+    profiles: input.profiles.map(profileView),
+    settings: settingsView(input.settings, input.ignoredApps),
+    neutral: {
+      builtIn: [...NEUTRAL_APPS].map((key) => BUILT_IN_NAMES[key] ?? key),
+      explorerOverlays: [...NEUTRAL_EXPLORER_TITLES].map((title) => (title === '' ? '(no title)' : title)),
+      ownProcess: input.ownProcess,
+    },
+    account: input.account,
+    trayStatus: input.trayStatus,
+    importNotice: input.importNotice,
+  };
+}
