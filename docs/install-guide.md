@@ -31,7 +31,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
    2. **Create a profile:** in the box on the left, type a name, such as "Focus", and click **Create**.
    3. **Add an app to it:** click the profile on the left and add the app you use for that activity.
       - **Recently focused** lists apps you've just used.
-      - **Show running apps** lists everything open.
+      - **Show running apps** lists apps with an open window, 10 at a time. **Show all running apps** lists everything, background programs included.
       - You can also type the app's program file name, such as `WINWORD.EXE` for Word.
    4. **Pick a playlist for it:** click **Choose from my playlists**, or paste a Spotify playlist link.
 
