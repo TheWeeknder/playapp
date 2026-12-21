@@ -6,6 +6,7 @@ import { holdBar } from './views/hold.js';
 import { profileEditor } from './views/profile-editor.js';
 import { profileList } from './views/profiles.js';
 import { settingsPage } from './views/settings.js';
+import { setupPanel } from './views/setup.js';
 
 const root = document.getElementById('app');
 if (root === null) throw new Error('settings.html has no #app element');
@@ -49,6 +50,7 @@ function render(): void {
       h('nav', { class: 'tabs' }, tab('profiles', 'Profiles'), tab('settings', 'Settings')),
     ),
     app.importNotice === null ? null : h('p', { class: 'notice' }, `Import failed: ${app.importNotice}`),
+    state.tab === 'profiles' ? setupPanel(state) : null,
     state.tab === 'settings'
       ? settingsPage(state, actions)
       : selected === undefined

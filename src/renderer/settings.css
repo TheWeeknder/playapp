@@ -152,6 +152,27 @@ button.danger {
   margin: 0;
 }
 
+.setup {
+  margin: 16px 0 0;
+  padding: 4px 12px;
+  border: 1px solid #c90;
+  border-radius: 4px;
+}
+
+.setup p {
+  margin: 8px 0 4px;
+}
+
+.setup ol {
+  margin: 0 0 8px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.setup li.done {
+  opacity: 0.7;
+}
+
 .hold.on {
   padding: 4px 12px;
   border: 1px solid #c90;

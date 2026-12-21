@@ -214,6 +214,12 @@ async function main(): Promise<void> {
     },
   });
   tray.setStatus(music.initialStatus);
+
+  // First run (D35): with no profiles, open the window once so the setup steps are seen.
+  if (profiles.list().length === 0) {
+    log('no profiles yet: opening settings');
+    settingsWindow.open();
+  }
 }
 
 function holdView(hold: Hold | null): HoldView {

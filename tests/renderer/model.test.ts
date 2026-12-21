@@ -15,6 +15,8 @@ import {
   profileSummary,
   renameTo,
   selectedAfterChange,
+  setupSteps,
+  showSetup,
   sortProfiles,
   trackCountText,
 } from '../../src/renderer/model.js';
@@ -194,5 +196,45 @@ describe('account', () => {
     expect(canSignOut({ mode: 'spotify', status: 'signedOut' })).toBe(false);
     expect(canSignOut({ mode: 'spotify', status: 'signingIn' })).toBe(false);
     expect(canSignOut({ mode: 'mock', status: 'mock' })).toBe(false);
+  });
+});
+
+describe('first-run steps (D35)', () => {
+  const signedIn = { mode: 'spotify', status: 'signedIn' } as const;
+  const signedOut = { mode: 'spotify', status: 'signedOut' } as const;
+  const mock = { mode: 'mock', status: 'mock' } as const;
+  const playlist = { uri: 'mock:focus', name: null };
+  const done = (account: Parameters<typeof setupSteps>[0], profiles: ProfileView[]) =>
+    setupSteps(account, profiles).map((step) => step.done);
+
+  it('nothing done on a fresh start', () => {
+    expect(done(signedOut, [])).toEqual([false, false, false, false]);
+    expect(setupSteps(signedOut, []).map((step) => step.label)).toEqual([
+      'Sign in to Spotify (Settings tab)',
+      'Create a profile',
+      'Add an app to it',
+      'Pick a playlist for it',
+    ]);
+  });
+
+  it('ticks each step as it is done', () => {
+    expect(done(signedIn, [])).toEqual([true, false, false, false]);
+    expect(done(signedIn, [profile(1, 'a')])).toEqual([true, true, false, false]);
+    expect(done(signedIn, [profile(1, 'a', ['Code.exe'])])).toEqual([true, true, true, false]);
+    expect(done(signedIn, [profile(1, 'a', ['Code.exe'], playlist)])).toEqual([true, true, true, true]);
+  });
+
+  it('a playlist on one profile and an app on another is not an active profile', () => {
+    expect(done(signedIn, [profile(1, 'a', ['Code.exe']), profile(2, 'b', [], playlist)])).toEqual([true, true, true, false]);
+  });
+
+  it('signing in is not needed in mock mode', () => {
+    expect(setupSteps(mock, [])[0]).toEqual({ label: 'Sign in to Spotify (not needed in mock mode)', done: true });
+  });
+
+  it('shows until a profile is active, signed in or not', () => {
+    expect(showSetup([])).toBe(true);
+    expect(showSetup([profile(1, 'a', ['Code.exe'])])).toBe(true);
+    expect(showSetup([profile(1, 'a'), profile(2, 'b', ['Code.exe'], playlist)])).toBe(false);
   });
 });

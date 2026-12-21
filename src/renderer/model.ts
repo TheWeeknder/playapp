@@ -200,6 +200,26 @@ export function accountText(account: AccountView): string {
   }
 }
 
+export type SetupStep = { label: string; done: boolean };
+
+/** First-run steps (D35), shown while no profile is active. */
+export function setupSteps(account: AccountView, profiles: readonly ProfileView[]): SetupStep[] {
+  return [
+    {
+      label: account.mode === 'mock' ? 'Sign in to Spotify (not needed in mock mode)' : 'Sign in to Spotify (Settings tab)',
+      done: account.status === 'signedIn' || account.status === 'mock',
+    },
+    { label: 'Create a profile', done: profiles.length > 0 },
+    { label: 'Add an app to it', done: profiles.some((p) => p.apps.length > 0) },
+    { label: 'Pick a playlist for it', done: profiles.some((p) => p.active) },
+  ];
+}
+
+/** The steps stay until a profile is active (D24): then playapp can switch music. */
+export function showSetup(profiles: readonly ProfileView[]): boolean {
+  return !profiles.some((p) => p.active);
+}
+
 /** Sign-in is offered only when signed out. */
 export function canSignIn(account: AccountView): boolean {
   return account.status === 'signedOut';
