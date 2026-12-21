@@ -34,21 +34,29 @@ import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/se
 let tray: AppTray | undefined;
 let hub: StateHub | undefined;
 
-registerAppScheme(); // must happen before ready
-// A tray app: closing the settings window must not quit it.
-app.on('window-all-closed', () => {});
+logToFile(app.getPath('userData'));
 
-app
-  .whenReady()
-  .then(main)
-  .catch((error: unknown) => {
-    log(`startup failed: ${String(error)}`);
-    app.quit();
-  });
+// One copy only (D32): a second one would share playapp.db and switch music too. The lock is per
+// userData folder and exe name, so `npm start` (electron.exe) doesn't block the packaged app.
+if (!app.requestSingleInstanceLock()) {
+  log('another copy is running, so this one quits');
+  app.quit();
+} else {
+  registerAppScheme(); // must happen before ready
+  // A tray app: closing the settings window must not quit it.
+  app.on('window-all-closed', () => {});
+
+  app
+    .whenReady()
+    .then(main)
+    .catch((error: unknown) => {
+      log(`startup failed: ${String(error)}`);
+      app.quit();
+    });
+}
 
 async function main(): Promise<void> {
   const dataDir = app.getPath('userData');
-  logToFile(dataDir);
   // .env and skeleton.config.json: the repo root in dev, the userData folder when packaged.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const music = await setupMusic(loadClientId(settingsDir), dataDir);
@@ -74,6 +82,10 @@ async function main(): Promise<void> {
   const distDir = path.join(app.getAppPath(), 'dist');
   serveAppProtocol(distDir);
   const settingsWindow = new SettingsWindow(distDir, !app.isPackaged, log);
+  app.on('second-instance', () => {
+    log('second copy started: opening settings');
+    settingsWindow.open();
+  });
   const stateHub = new StateHub(music.initialStatus, {
     tray: (text) => tray?.setStatus(text),
     window: () => (settingsWindow.isOpen() ? settingsWindow : null),
