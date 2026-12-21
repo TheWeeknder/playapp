@@ -54,20 +54,31 @@ Date: 2026-12-21. Windows 11, Electron 45.8.2, electron-builder 26.18.0. No new 
 - **The built-in file:** `dist/client-id.json` is inside `app.asar`, and git doesn't see it (`dist/` is ignored).
 - **A packaged start** with an empty data folder logged `provider: spotify, Client ID: built in`. Stopped by PID, and the folder deleted.
 
-**Manual:**
+**Manual (2026-12-21):**
 
 | Check | Result |
 |---|---|
-| Install on your PC: SmartScreen "More info → Run anyway", no admin prompt, installs to `%LOCALAPPDATA%\Programs\playapp`, starts in the tray | Not run yet |
-| Built-in ID: with `%APPDATA%\playapp\.env` renamed away, sign-in still works and the log says `Client ID: built in` | Not run yet |
-| Start with Windows from the installed app: it starts at login (untick it in the `out\win-unpacked` copy first) | Not run yet |
-| Install over it again: profiles and sign-in are kept | Not run yet |
-| Uninstall: gone from Apps, `%APPDATA%\playapp` kept | Not run yet |
+| Install on your PC: SmartScreen "More info → Run anyway", no admin prompt, installs to `%LOCALAPPDATA%\Programs\playapp`, starts in the tray | **Passed:** no admin prompt, installed to `%LOCALAPPDATA%\Programs\playapp`, started by itself. No SmartScreen warning, as expected for a file built on this PC (no download mark); a downloaded copy should still show it |
+| Built-in ID: with `%APPDATA%\playapp\.env` renamed away, sign-in still works and the log says `Client ID: built in` | **Passed** |
+| Start with Windows from the installed app: it starts at login (untick it in the `out\win-unpacked` copy first) | **Passed** after a fix: the startup entry first still pointed at `out\win-unpacked\playapp.exe` (see Problems found). After ticking it in the installed app and signing in again, the installed `playapp.exe` started about a minute after sign-in |
+| Install over it again: profiles and sign-in are kept | **Passed** |
+| Uninstall: gone from Apps, `%APPDATA%\playapp` kept | Skipped: kept installed |
 | Friend: before being added, "isn't allowed to use playapp yet"; after, sign-in and playback work (Premium) | Not run yet |
+
+## Problems found
+
+- **Two packaged copies share one startup entry.** Both `out\win-unpacked` and the installed app write it as `electron.app.playapp` in `HKCU\…\Run`, so whichever ticks or unticks last wins. Each copy judges the checkbox by its own path.
+  - **Seen in check 3:** the entry still pointed at the old folder copy, so that copy was the one starting at login.
+  - **Fixed on this PC:** ticking the box again in the installed app.
+  - **Rule:** use only the installed app once it's installed. Your friend has only one copy.
+
+## Notes
+
+- **Playback goes to the active device.** With Spotify already playing on a phone, focusing a linked app switched the playlist on the phone (D18: playapp plays on this PC only when nothing is active). Making it always move playback to this PC would be a separate feature.
 
 ## Caveats
 
-- **The installer is unsigned,** so SmartScreen warns on first run.
+- **The installer is unsigned,** so SmartScreen warns when a downloaded copy is run (not one built on the same PC).
 - **There's no auto-update:** send a new installer for each version.
 - **Anyone with the installer has your Client ID.** Only allowlisted accounts can use it.
 - **Limits:** 5 people besides you, and everyone needs Premium for playback.
