@@ -25,7 +25,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 ## 4. First use
 
-1. playapp has no main window. It runs as a small dot (its "tray icon") among the icons next to the clock, at the bottom right of the screen. If you don't see it, click the **^** (Show hidden icons) arrow there. Right-click the dot for its menu.
+1. playapp has no main window. It runs as a small violet icon (its "tray icon": a window with a play triangle in front) among the icons next to the clock, at the bottom right of the screen. If you don't see it, click the **^** (Show hidden icons) arrow there. Right-click the icon for its menu.
 2. The first time, the settings window opens by itself with **four steps**:
    1. **Sign in to Spotify:** click **Settings** at the bottom left of the window, then **Sign in to Spotify**. Your browser opens, so approve playapp there, then come back.
    2. **Create a profile:** in the box on the left, type a name, such as "Focus", and click **Create**.
