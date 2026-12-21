@@ -19,6 +19,7 @@ export class ConfigService {
   private readonly store: Store;
   private readonly ownProcess: string;
   private readonly listeners: ((config: Config) => void)[] = [];
+  private depth = 0;
 
   constructor(store: Store, ownProcess: string) {
     this.store = store;
@@ -41,15 +42,24 @@ export class ConfigService {
     });
   }
 
-  /** Runs `write`, then checks the new config; all in one transaction. Notifies on success. */
+  /**
+   * Runs `write`, then checks the new config; all in one transaction. Notifies on success.
+   * Nested calls (e.g. an import creating several profiles) notify once, when the outermost commits.
+   */
   change<T>(write: () => T): T {
     let config: Config | undefined;
-    const result = this.store.transaction(() => {
-      const value = write();
-      config = this.build(); // throws (and so rolls back) if the change made the config invalid
-      return value;
-    });
-    for (const listener of this.listeners) listener(config as Config);
+    this.depth++;
+    let result: T;
+    try {
+      result = this.store.transaction(() => {
+        const value = write();
+        config = this.build(); // throws (and so rolls back) if the change made the config invalid
+        return value;
+      });
+    } finally {
+      this.depth--;
+    }
+    if (this.depth === 0) for (const listener of this.listeners) listener(config as Config);
     return result;
   }
 
