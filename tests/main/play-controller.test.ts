@@ -123,3 +123,53 @@ describe('statusFor', () => {
     expect(statusFor('focus', failed('error'))).toBe('Error (see log)');
   });
 });
+
+describe('PlayController.test (Test playback)', () => {
+  it('plays with force, waits for a running play, and does not report to the core', async () => {
+    const order: string[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const forces: boolean[] = [];
+    const provider: MusicProvider = {
+      name: 'slow',
+      play: async (uri, { force }) => {
+        forces.push(force);
+        order.push(`start ${uri}`);
+        if (uri === 'auto') await gate;
+        order.push(`end ${uri}`);
+        return uri === 'test' ? { outcome: 'failed', reason: 'premiumRequired', message: 'Premium' } : { outcome: 'ok' };
+      },
+    };
+    const { controller, reports, statuses } = setup(provider);
+    void controller.handle({ ...effect, playlistId: 'auto' });
+    const tested = controller.test('focus', 'test');
+    await Promise.resolve();
+    expect(order).toEqual(['start auto']);
+    release();
+    expect(await tested).toEqual({ outcome: 'failed', reason: 'premiumRequired', message: 'Premium' });
+    expect(order).toEqual(['start auto', 'end auto', 'start test', 'end test']);
+    expect(forces).toEqual([false, true]);
+    expect(reports).toEqual([['focus', 'ok']]); // only the automatic play
+    expect(statuses.at(-1)).toBe('Premium required');
+  });
+
+  it('a thrown error becomes a failed result', async () => {
+    const provider: MusicProvider = {
+      name: 'broken',
+      play: async () => {
+        throw new Error('boom');
+      },
+    };
+    const { controller } = setup(provider);
+    expect(await controller.test('focus', 'x')).toMatchObject({ outcome: 'failed', reason: 'error' });
+  });
+});
+
+describe('MockProvider.listPlaylists', () => {
+  it('returns the fixed mock playlists without playing anything', async () => {
+    const mock = new MockProvider(() => {});
+    const result = await mock.listPlaylists();
+    expect(result).toMatchObject({ ok: true, playlists: [{ uri: 'mock:focus' }, { uri: 'mock:chill' }, { uri: 'mock:energy' }] });
+    expect(mock.played).toEqual([]);
+  });
+});

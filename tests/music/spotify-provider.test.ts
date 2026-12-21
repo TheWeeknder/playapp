@@ -261,3 +261,74 @@ describe('SpotifyProvider: auth and rate limits', () => {
     expect(api.calls).toBe(1);
   });
 });
+
+describe('SpotifyProvider.listPlaylists', () => {
+  const pl = (id: string, name: string, total?: number) => ({
+    id,
+    uri: `spotify:playlist:${id}`,
+    name,
+    ...(total === undefined ? {} : { items: { total } }),
+  });
+  const A = 'AAAAAAAAAAAAAAAAAAAAAA';
+  const B = 'BBBBBBBBBBBBBBBBBBBBBB';
+  const C = 'CCCCCCCCCCCCCCCCCCCCCC';
+  const page = (items: unknown[], next: string | null, total = 99): Reply => ({
+    status: 200,
+    body: { items, next, total }, // total is deliberately wrong: it must never be used
+  });
+  const NEXT = 'https://api.spotify.com/v1/me/playlists?offset=50&limit=50';
+
+  it('follows next, skips null and malformed entries and duplicates, and ignores total', async () => {
+    const { provider, api, requests } = setup({
+      'GET /me/playlists?limit=50': [page([pl(A, 'One', 3), null, { name: 'no uri' }, pl(B, 'Two')], NEXT)],
+      'GET /me/playlists?offset=50&limit=50': [
+        page([pl(A, 'One again'), { uri: 'spotify:album:x', name: 'album' }, { uri: `spotify:playlist:${C}`, name: ' ' }, pl(C, 'Three', 0)], null),
+      ],
+    });
+    expect(await provider.listPlaylists()).toEqual({
+      ok: true,
+      playlists: [
+        { uri: `spotify:playlist:${A}`, name: 'One', trackCount: 3 },
+        { uri: `spotify:playlist:${B}`, name: 'Two', trackCount: null },
+        { uri: `spotify:playlist:${C}`, name: 'Three', trackCount: 0 },
+      ],
+    });
+    expect(api.calls).toBe(2);
+    expect(requests).toEqual(['GET /me/playlists?limit=50', 'GET /me/playlists?offset=50&limit=50']);
+  });
+
+  it('reads the deprecated tracks.total when items.total is missing', async () => {
+    const { provider } = setup({
+      'GET /me/playlists?limit=50': [page([{ uri: `spotify:playlist:${A}`, name: 'Old', tracks: { total: 7 } }], null)],
+    });
+    expect(await provider.listPlaylists()).toMatchObject({ playlists: [{ trackCount: 7 }] });
+  });
+
+  it('never follows a next link to another host', async () => {
+    const { provider, api } = setup({
+      'GET /me/playlists?limit=50': [page([pl(A, 'One')], 'https://evil.example/v1/me/playlists?offset=50')],
+    });
+    expect(await provider.listPlaylists()).toMatchObject({ ok: true, playlists: [{ name: 'One' }] });
+    expect(api.calls).toBe(1);
+  });
+
+  it('stops after 40 pages even if next never ends', async () => {
+    const replies = Array.from({ length: 41 }, () => page([pl(A, 'Same')], 'https://api.spotify.com/v1/me/playlists?limit=50'));
+    const { provider, api } = setup({ 'GET /me/playlists?limit=50': replies });
+    expect(await provider.listPlaylists()).toMatchObject({ ok: true, playlists: [{ name: 'Same' }] });
+    expect(api.calls).toBe(40);
+  });
+
+  it('signed out: fails with 0 API calls', async () => {
+    const { provider, api } = setup({}, null);
+    expect(await provider.listPlaylists()).toEqual({ ok: false, reason: 'signedOut', message: 'Not signed in to Spotify.' });
+    expect(api.calls).toBe(0);
+  });
+
+  it('maps API errors like play does (not allowlisted)', async () => {
+    const { provider } = setup({
+      'GET /me/playlists?limit=50': [error(403, 'The user is not registered for this application. Please check your settings.')],
+    });
+    expect(await provider.listPlaylists()).toMatchObject({ ok: false, reason: 'notAllowlisted' });
+  });
+});

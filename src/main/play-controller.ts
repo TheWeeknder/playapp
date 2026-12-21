@@ -45,6 +45,28 @@ export class PlayController {
     return true;
   }
 
+  /**
+   * "Test playback" in the settings window (D15: Premium can only be found out by playing).
+   * Plays `playlistUri` now, skipping the override check (the user asked for it), queued with the
+   * automatic plays. The result goes to the tray and back to the caller, not to the core.
+   */
+  test(profileId: string, playlistUri: string): Promise<PlayResult> {
+    const run = this.chain.then(async (): Promise<PlayResult> => {
+      let result: PlayResult;
+      try {
+        result = await this.provider.play(playlistUri, { force: true });
+      } catch (error) {
+        result = { outcome: 'failed', reason: 'error', message: String(error) };
+      }
+      const detail = result.outcome === 'failed' ? ` (${result.reason}: ${result.message})` : '';
+      this.log(`test play ${profileId}: ${result.outcome}${detail}`);
+      this.onStatus(statusFor(this.nameOf(profileId), result));
+      return result;
+    });
+    this.chain = run.then(() => undefined);
+    return run;
+  }
+
   private async run(effect: Effect): Promise<void> {
     const force = this.forceNext;
     this.forceNext = false;

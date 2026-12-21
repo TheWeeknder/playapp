@@ -12,6 +12,18 @@ export type PlayResult =
   | { outcome: 'overridden' } // the user's own music is playing or paused: nothing was sent
   | { outcome: 'failed'; reason: FailReason; message: string };
 
+/** A playlist the user can pick in the settings window. `name` is display only: never log it. */
+export type PlaylistChoice = { uri: string; name: string; trackCount: number | null };
+
+export type PlaylistListResult =
+  | { ok: true; playlists: PlaylistChoice[] }
+  | { ok: false; reason: FailReason; message: string };
+
+/** The user's playlists, for the playlist picker. */
+export interface PlaylistSource {
+  listPlaylists(): Promise<PlaylistListResult>;
+}
+
 /** Something that can start a playlist. The core never talks to it directly; index.ts does. */
 export interface MusicProvider {
   readonly name: string;

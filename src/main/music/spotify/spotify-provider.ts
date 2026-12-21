@@ -1,4 +1,12 @@
-import type { FailReason, MusicProvider, PlayResult } from '../music-provider.js';
+import { normalizePlaylist } from '../../config/playlist.js';
+import type {
+  FailReason,
+  MusicProvider,
+  PlaylistChoice,
+  PlaylistListResult,
+  PlaylistSource,
+  PlayResult,
+} from '../music-provider.js';
 import { SignedOutError, type TokenSource } from './auth.js';
 import {
   NoActiveDeviceError,
@@ -6,7 +14,7 @@ import {
   PremiumRequiredError,
   RestrictedError,
 } from './errors.js';
-import type { SpotifyApi } from './spotify-fetch.js';
+import { apiPath, type SpotifyApi } from './spotify-fetch.js';
 
 type PlayerState = {
   is_playing?: boolean;
@@ -15,6 +23,10 @@ type PlayerState = {
   actions?: { disallows?: Record<string, boolean | undefined> };
 };
 type Device = { id: string | null; name: string; type: string; is_restricted?: boolean };
+type Failure = Extract<PlayResult, { outcome: 'failed' }>;
+
+/** At most 40 pages of 50 (2000 playlists), so a bad `next` can never loop forever. */
+const MAX_PLAYLIST_PAGES = 40;
 
 /**
  * Plays playlists in the Spotify desktop app through the Web API, following Spike B's rules:
@@ -23,7 +35,7 @@ type Device = { id: string | null; name: string; type: string; is_restricted?: b
  * - with no active device, play on this computer's device by id;
  * - no polling: at most 2 API calls per switch, 3 with a device lookup.
  */
-export class SpotifyProvider implements MusicProvider {
+export class SpotifyProvider implements MusicProvider, PlaylistSource {
   readonly name = 'spotify';
   private lastStarted: string | null = null; // the playlist playapp last started this session
   private premiumRequired = false; // after PREMIUM_REQUIRED, stop calling until the next sign-in
@@ -64,6 +76,41 @@ export class SpotifyProvider implements MusicProvider {
     } catch (error) {
       return this.toFailure(error);
     }
+  }
+
+  /**
+   * The user's playlists for the picker (Spike B): follows `next` page by page, skips missing or
+   * malformed entries and duplicates, and never trusts `total` (deleted playlists count in it).
+   */
+  async listPlaylists(): Promise<PlaylistListResult> {
+    if (!this.auth.isSignedIn()) return { ok: false, reason: 'signedOut', message: 'Not signed in to Spotify.' };
+    const before = this.api.calls;
+    const playlists: PlaylistChoice[] = [];
+    const seen = new Set<string>();
+    let path: string | null = '/me/playlists?limit=50';
+    try {
+      for (let page = 0; path !== null; page++) {
+        if (page === MAX_PLAYLIST_PAGES) {
+          this.log(`spotify: playlist list stopped after ${MAX_PLAYLIST_PAGES} pages`);
+          break;
+        }
+        const { data } = await this.api.request('GET', path);
+        const body = (data ?? {}) as { items?: unknown; next?: unknown };
+        for (const item of Array.isArray(body.items) ? body.items : []) {
+          const choice = toChoice(item);
+          if (choice !== null && !seen.has(choice.uri)) {
+            seen.add(choice.uri);
+            playlists.push(choice);
+          }
+        }
+        path = typeof body.next === 'string' ? apiPath(body.next) : null;
+      }
+    } catch (error) {
+      const failure = this.toFailure(error);
+      return { ok: false, reason: failure.reason, message: failure.message };
+    }
+    this.log(`spotify: ${playlists.length} playlist(s) listed, ${this.api.calls - before} API call(s)`);
+    return { ok: true, playlists };
   }
 
   private async switchTo(uri: string, force: boolean): Promise<PlayResult> {
@@ -113,7 +160,7 @@ export class SpotifyProvider implements MusicProvider {
     return pick?.id ?? null;
   }
 
-  private toFailure(error: unknown): PlayResult {
+  private toFailure(error: unknown): Failure {
     if (error instanceof SignedOutError) return failed('signedOut', error.message);
     if (error instanceof PremiumRequiredError) {
       this.premiumRequired = true;
@@ -126,6 +173,22 @@ export class SpotifyProvider implements MusicProvider {
   }
 }
 
-function failed(reason: FailReason, message: string): PlayResult {
+function failed(reason: FailReason, message: string): Failure {
   return { outcome: 'failed', reason, message };
+}
+
+/** One playlist item, or null for a missing (null) entry or one without a usable uri and name. */
+function toChoice(item: unknown): PlaylistChoice | null {
+  if (typeof item !== 'object' || item === null) return null;
+  const p = item as { uri?: unknown; name?: unknown; items?: { total?: unknown }; tracks?: { total?: unknown } };
+  if (typeof p.uri !== 'string' || typeof p.name !== 'string' || p.name.trim() === '') return null;
+  let uri: string;
+  try {
+    uri = normalizePlaylist(p.uri); // also checks it really is a playlist URI
+  } catch {
+    return null;
+  }
+  // `tracks` is deprecated in favour of `items` (Spike B); either may be missing.
+  const total = p.items?.total ?? p.tracks?.total;
+  return { uri, name: p.name, trackCount: typeof total === 'number' ? total : null };
 }

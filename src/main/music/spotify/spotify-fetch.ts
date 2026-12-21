@@ -7,6 +7,14 @@ const API_URL = 'https://api.spotify.com/v1';
 export type ApiResponse = { status: number; data: unknown };
 
 /**
+ * The path for a URL the API itself returned (such as a page's `next`), or null when it points
+ * anywhere other than the Web API: those are never followed.
+ */
+export function apiPath(url: string): string | null {
+  return url.startsWith(`${API_URL}/`) ? url.slice(API_URL.length) : null;
+}
+
+/**
  * The one way to call the Web API (from Spike B). Adds the bearer token, refreshes once on 401,
  * waits once on a plain 429 (never loops), fails fast on QUOTA_EXCEEDED, and maps failures to
  * readable errors. Counts every request in `calls`.

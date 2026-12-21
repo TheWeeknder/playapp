@@ -1,7 +1,14 @@
-import type { MusicProvider, PlayResult } from './music-provider.js';
+import type { MusicProvider, PlaylistListResult, PlaylistSource, PlayResult } from './music-provider.js';
+
+/** Fixed playlists so the settings window can be used and demoed without Spotify. */
+export const MOCK_PLAYLISTS = [
+  { uri: 'mock:focus', name: 'Focus (mock)', trackCount: 12 },
+  { uri: 'mock:chill', name: 'Chill (mock)', trackCount: 30 },
+  { uri: 'mock:energy', name: 'Energy (mock)', trackCount: null },
+] as const;
 
 /** Plays nothing: logs what would play. Used in tests and when there's no Spotify config. */
-export class MockProvider implements MusicProvider {
+export class MockProvider implements MusicProvider, PlaylistSource {
   readonly name = 'mock';
   readonly played: string[] = [];
   private readonly log: (message: string) => void;
@@ -14,5 +21,9 @@ export class MockProvider implements MusicProvider {
     this.played.push(playlistUri);
     this.log(`[mock] would play ${playlistUri}${options.force ? ' (forced)' : ''}`);
     return { outcome: 'ok' };
+  }
+
+  async listPlaylists(): Promise<PlaylistListResult> {
+    return { ok: true, playlists: MOCK_PLAYLISTS.map((p) => ({ ...p })) };
   }
 }
