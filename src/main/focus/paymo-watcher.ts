@@ -33,5 +33,9 @@ export class PaymoWatcher implements FocusWatcher {
 }
 
 function toReading(info: WindowInfo): FocusReading {
-  return { processName: processNameFrom(info.path, info.application), title: info.title };
+  return {
+    processName: processNameFrom(info.path, info.application),
+    description: info.application,
+    title: info.title,
+  };
 }

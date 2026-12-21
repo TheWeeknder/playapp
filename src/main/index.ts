@@ -1,27 +1,40 @@
 import { hostname } from 'node:os';
 import path from 'node:path';
 import { app, safeStorage, shell } from 'electron';
+import { accountView, buildAppState } from './app-state.js';
+import { RecentApps } from './apps/recent-apps.js';
+import { listRunningApps } from './apps/running-apps.js';
 import { loadClientId } from './config/skeleton-config.js';
 import { Switcher } from './core/switcher.js';
 import { ConfigService, coreProfileId } from './data/config-service.js';
 import { ProfileService } from './data/profile-service.js';
+import { SettingsService } from './data/settings-service.js';
 import { importSkeletonConfig } from './data/skeleton-import.js';
 import { createSqliteStore } from './data/sqlite-repositories.js';
 import { Db } from './db/database.js';
 import { PaymoWatcher } from './focus/paymo-watcher.js';
+import { createHandlers } from './ipc/handlers.js';
+import { registerIpc } from './ipc/register.js';
 import { log, logToFile } from './log.js';
 import { MockProvider } from './music/mock-provider.js';
-import type { MusicProvider } from './music/music-provider.js';
+import type { MusicProvider, PlaylistSource } from './music/music-provider.js';
 import { SpotifyAuth } from './music/spotify/auth.js';
 import { SpotifyApi } from './music/spotify/spotify-fetch.js';
 import { SpotifyProvider } from './music/spotify/spotify-provider.js';
 import { SafeStorageTokenStore } from './music/spotify/token-store.js';
 import { PlayController, statusFor } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
+import { StateHub } from './state-hub.js';
 import { createTray, type AppTray } from './tray/tray.js';
+import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/settings-window.js';
 
 // Kept at module level so the tray icon isn't garbage-collected.
 let tray: AppTray | undefined;
+let hub: StateHub | undefined;
+
+registerAppScheme(); // must happen before ready
+// A tray app: closing the settings window must not quit it.
+app.on('window-all-closed', () => {});
 
 app
   .whenReady()
@@ -46,7 +59,8 @@ async function main(): Promise<void> {
   const store = createSqliteStore(db);
   const configService = new ConfigService(store, ownProcess);
   const profiles = new ProfileService(store, configService, ownProcess);
-  importSkeletonConfig(path.join(settingsDir, 'skeleton.config.json'), {
+  const settings = new SettingsService(store, configService, ownProcess);
+  const imported = importSkeletonConfig(path.join(settingsDir, 'skeleton.config.json'), {
     store,
     config: configService,
     profiles,
@@ -55,31 +69,74 @@ async function main(): Promise<void> {
   const config = configService.build();
   log(`profiles: ${config.profiles.length} active`);
 
+  const distDir = path.join(app.getAppPath(), 'dist');
+  serveAppProtocol(distDir);
+  const settingsWindow = new SettingsWindow(distDir, !app.isPackaged, log);
+  const stateHub = new StateHub(music.initialStatus, {
+    tray: (text) => tray?.setStatus(text),
+    window: () => (settingsWindow.isOpen() ? settingsWindow : null),
+    build: (trayStatus) =>
+      buildAppState({
+        profiles: profiles.list(),
+        settings: settings.get(),
+        ignoredApps: settings.ignoredApps(),
+        account: accountView(music.auth, music.isSigningIn()),
+        trayStatus,
+        importNotice: imported.status === 'failed' ? imported.message : null,
+        ownProcess,
+      }),
+  });
+  hub = stateHub;
+
   const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect));
   configService.onChange((next) => switcher.updateConfig(next)); // edits take effect live (D23)
   const player = new PlayController(
     music.provider,
     (profileId, outcome) => switcher.playResult(profileId, outcome),
-    (text) => tray?.setStatus(text),
+    (text) => stateHub.setStatus(text),
     log,
     (profileId) => profiles.list().find((p) => coreProfileId(p.id) === profileId)?.name ?? 'profile',
   );
 
   // Focus changes drive the core. Only the process name is logged, and only when it changes.
+  const recentApps = new RecentApps();
   const watcher = new PaymoWatcher();
   let lastApp: string | null | undefined;
   watcher.start((reading) => {
     const name = reading?.processName ?? null;
     if (name !== lastApp) log(`focus: ${name ?? '(no focused window)'}`);
+    if (reading !== null && name !== lastApp) recentApps.record(reading.processName, reading.description);
     lastApp = name;
     if (reading === null) switcher.noFocus();
     else switcher.focus(reading.processName, reading.title);
   });
 
+  registerIpc(
+    createHandlers({
+      profiles,
+      settings,
+      state: () => stateHub.snapshot(),
+      account: () => accountView(music.auth, music.isSigningIn()),
+      recentApps: () => recentApps.list(),
+      runningApps: listRunningApps,
+      playlists: music.provider,
+      signIn: async () => stateHub.setStatus(await music.signIn()),
+      testPlayback: (profileId, uri) => player.test(profileId, uri),
+      ownProcess,
+      changed: () => stateHub.publish(),
+      log,
+    }),
+    log,
+  );
+
   tray = createTray({
+    onOpenSettings: () => {
+      log('tray: open settings');
+      settingsWindow.open();
+    },
     onSignIn: () => {
       log('tray: sign in');
-      void music.signIn().then((text) => tray?.setStatus(text));
+      void music.signIn().then((text) => stateHub.setStatus(text));
     },
     onResume: () => {
       const resumed = player.resume();
@@ -98,13 +155,22 @@ async function main(): Promise<void> {
   tray.setStatus(music.initialStatus);
 }
 
-type Music = { provider: MusicProvider; initialStatus: string; signIn: () => Promise<string> };
+type Music = {
+  provider: MusicProvider & PlaylistSource;
+  /** null in mock mode. Only `isSignedIn` is passed on, never tokens. */
+  auth: { isSignedIn(): boolean } | null;
+  isSigningIn: () => boolean;
+  initialStatus: string;
+  signIn: () => Promise<string>;
+};
 
 /** Spotify when a Client ID is configured in .env; otherwise the mock provider. */
 async function setupMusic(clientId: string | null, dataDir: string): Promise<Music> {
   if (clientId === null) {
     return {
       provider: new MockProvider(log),
+      auth: null,
+      isSigningIn: () => false,
       initialStatus: 'Idle (mock: no Spotify config)',
       signIn: async () => {
         log('sign in: no .env Client ID, so the mock provider is used.');
@@ -130,11 +196,13 @@ async function setupMusic(clientId: string | null, dataDir: string): Promise<Mus
 
   return {
     provider,
+    auth,
+    isSigningIn: () => signingIn,
     initialStatus: auth.isSignedIn() ? 'Idle' : 'Signed out',
     signIn: async () => {
       if (signingIn) return 'Signing in… (finish in the browser)';
       signingIn = true;
-      tray?.setStatus('Signing in… (finish in the browser)');
+      hub?.setStatus('Signing in… (finish in the browser)');
       try {
         await auth.login();
         const account = await provider.checkAccount(); // GET /me: catches a non-allowlisted account

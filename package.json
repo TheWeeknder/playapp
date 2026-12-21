@@ -8,10 +8,10 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.renderer.json && node scripts/copy-renderer.mjs",
     "start": "npm run build && electron .",
     "package": "npm run build && electron-builder --dir",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.renderer.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run --dir tests",
     "format": "prettier --write ."
