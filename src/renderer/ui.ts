@@ -61,6 +61,7 @@ export type Actions = {
   ignoreApp(processName?: string): void;
   unignoreApp(processName: string): void;
   signIn(): void;
+  signOut(): void;
   /** "Keep current music" with a timer, or until turned off (null). */
   startHold(minutes: HoldMinutes): void;
   /** "Let playapp switch again". */

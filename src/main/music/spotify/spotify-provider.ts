@@ -67,6 +67,12 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
     return result;
   }
 
+  /** After sign-out: forget this session's playlist and Premium result, which belong to that account. */
+  signedOut(): void {
+    this.lastStarted = null;
+    this.premiumRequired = false;
+  }
+
   /** After sign-in: GET /me. A 403 "not registered" means the account isn't on the allowlist. */
   async checkAccount(): Promise<PlayResult> {
     this.premiumRequired = false;

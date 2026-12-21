@@ -171,6 +171,7 @@ async function main(): Promise<void> {
       runningApps: listRunningApps,
       playlists: music.provider,
       signIn: async () => stateHub.setStatus(await music.signIn()),
+      signOut: async () => stateHub.setStatus(await music.signOut()),
       testPlayback: (profileId, uri) => player.test(profileId, uri),
       holdStart: (minutes) => startHold(minutes, 'window'),
       holdStop: () => letSwitchAgain('window: let playapp switch again'),
@@ -215,6 +216,8 @@ type Music = {
   isSigningIn: () => boolean;
   initialStatus: string;
   signIn: () => Promise<string>;
+  /** Deletes the saved sign-in (D33). The music playing now keeps playing. */
+  signOut: () => Promise<string>;
 };
 
 /** Spotify when a Client ID is configured in .env; otherwise the mock provider. */
@@ -229,6 +232,7 @@ async function setupMusic(clientId: string | null, dataDir: string): Promise<Mus
         log('sign in: no .env Client ID, so the mock provider is used.');
         return 'Idle (mock: no Spotify config)';
       },
+      signOut: async () => 'Idle (mock: no Spotify config)',
     };
   }
 
@@ -267,6 +271,12 @@ async function setupMusic(clientId: string | null, dataDir: string): Promise<Mus
       } finally {
         signingIn = false;
       }
+    },
+    signOut: async () => {
+      await auth.signOut();
+      provider.signedOut();
+      log('sign out');
+      return 'Signed out';
     },
   };
 }

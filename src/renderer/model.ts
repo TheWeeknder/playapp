@@ -204,3 +204,12 @@ export function accountText(account: AccountView): string {
 export function canSignIn(account: AccountView): boolean {
   return account.status === 'signedOut';
 }
+
+/** Sign-out is offered only when signed in (D33). */
+export function canSignOut(account: AccountView): boolean {
+  return account.status === 'signedIn';
+}
+
+/** Spotify can't be asked to show its account choice in this sign-in flow, so the user does it. */
+export const OTHER_ACCOUNT_NOTE =
+  'To use another Spotify account: sign out here, sign out of Spotify in your browser, then sign in again.';

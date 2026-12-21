@@ -43,6 +43,14 @@ export class SpotifyAuth implements TokenSource {
     return this.deps.store.load() !== null;
   }
 
+  /**
+   * Deletes the saved tokens on this PC (D33). Spotify has no revoke call for this flow, so the
+   * app stays approved in the Spotify account until the user removes its access there.
+   */
+  async signOut(): Promise<void> {
+    await this.deps.store.clear();
+  }
+
   /** A valid access token, refreshed first if it expires within a minute. */
   async accessToken(): Promise<string> {
     const tokens = this.deps.store.load();

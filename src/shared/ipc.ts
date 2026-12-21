@@ -72,6 +72,8 @@ export interface IpcApi {
   'apps:running': { request: undefined; response: AppChoice[] };
   'playlists:list': { request: undefined; response: PlaylistChoiceView[] };
   'account:sign-in': { request: undefined; response: AccountView };
+  /** Deletes the saved sign-in on this PC (D33). */
+  'account:sign-out': { request: undefined; response: AccountView };
   'playback:test': { request: { profileId: number }; response: { status: string } };
   'hold:start': { request: { minutes: HoldMinutes }; response: HoldView };
   /** "Let playapp switch again": ends the hold and the manual-override pause. */
@@ -98,6 +100,7 @@ export const CHANNELS = [
   'apps:running',
   'playlists:list',
   'account:sign-in',
+  'account:sign-out',
   'playback:test',
   'hold:start',
   'hold:stop',

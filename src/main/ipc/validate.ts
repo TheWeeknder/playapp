@@ -59,6 +59,7 @@ export const VALIDATORS: Validators = {
   'apps:running': none,
   'playlists:list': none,
   'account:sign-in': none,
+  'account:sign-out': none,
   'hold:stop': none,
   'hold:start': (input) => {
     const { minutes } = object(input, ['minutes']);

@@ -22,6 +22,9 @@ let logs: string[];
 let tested: [string, string][];
 let playlistResult: Awaited<ReturnType<PlaylistSource['listPlaylists']>>;
 let signedIn: boolean;
+let signingIn: boolean;
+let mock: boolean;
+let signOuts: number;
 let testResult: PlayResult;
 let holds: (number | null | 'stop')[];
 
@@ -37,6 +40,9 @@ beforeEach(() => {
   logs = [];
   tested = [];
   signedIn = false;
+  signingIn = false;
+  mock = false;
+  signOuts = 0;
   playlistResult = { ok: true, playlists: [{ uri: URI, name: 'Deep work', trackCount: 3 }] };
   testResult = { outcome: 'ok' };
   holds = [];
@@ -47,7 +53,7 @@ beforeEach(() => {
     email: 'someone@example.com',
     isSignedIn: () => signedIn,
   };
-  const account = () => accountView(auth, false);
+  const account = () => accountView(mock ? null : auth, signingIn);
   const deps: HandlerDeps = {
     profiles,
     settings,
@@ -68,6 +74,10 @@ beforeEach(() => {
     playlists: { listPlaylists: async () => playlistResult },
     signIn: async () => {
       signedIn = true;
+    },
+    signOut: async () => {
+      signOuts++;
+      signedIn = false;
     },
     testPlayback: async (profileId, uri) => {
       tested.push([profileId, uri]);
@@ -278,5 +288,33 @@ describe('keep current music over IPC (D31)', () => {
     expect(holds).toEqual([30, null, 'stop']);
     expect((await handlers['hold:start']({ minutes: 45 })).ok).toBe(false);
     expect(holds).toHaveLength(3);
+  });
+});
+
+describe('sign out over IPC (D33)', () => {
+  it('takes no arguments', () => {
+    expect(VALIDATORS['account:sign-out'](undefined)).toBeUndefined();
+    expect(() => VALIDATORS['account:sign-out']({ any: 1 })).toThrow(/no arguments/);
+  });
+
+  it('signs out and returns the new account status', async () => {
+    signedIn = true;
+    expect(await value(handlers['account:sign-out'](undefined))).toEqual({ mode: 'spotify', status: 'signedOut' });
+    expect(signOuts).toBe(1);
+    expect(changes).toBe(1);
+  });
+
+  it('refuses while a sign-in is waiting for the browser', async () => {
+    signingIn = true;
+    const result = await handlers['account:sign-out'](undefined);
+    expect(result).toEqual({ ok: false, error: { code: 'conflict', message: 'Finish signing in in the browser first.' } });
+    expect(signOuts).toBe(0);
+  });
+
+  it('refuses in mock mode', async () => {
+    mock = true;
+    const result = await handlers['account:sign-out'](undefined);
+    expect(result).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    expect(signOuts).toBe(0);
   });
 });

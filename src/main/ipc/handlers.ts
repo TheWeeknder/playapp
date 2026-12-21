@@ -21,6 +21,7 @@ export type HandlerDeps = {
   runningApps: () => Promise<string[]>;
   playlists: PlaylistSource;
   signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
   testPlayback: (coreProfileId: string, playlistUri: string) => Promise<PlayResult>;
   /** "Keep current music" (D31); its changes reach the window through the hold callback. */
   holdStart: (minutes: HoldMinutes) => HoldView;
@@ -154,6 +155,17 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       'account:sign-in',
       async () => {
         await deps.signIn();
+        return deps.account();
+      },
+      true,
+    ),
+    'account:sign-out': handler(
+      'account:sign-out',
+      async () => {
+        const { status } = deps.account();
+        if (status === 'mock') throw new ValidationError('unavailable', 'Mock mode has no Spotify account to sign out of.');
+        if (status === 'signingIn') throw new ValidationError('conflict', 'Finish signing in in the browser first.');
+        await deps.signOut();
         return deps.account();
       },
       true,

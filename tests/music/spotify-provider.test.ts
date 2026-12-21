@@ -332,3 +332,36 @@ describe('SpotifyProvider.listPlaylists', () => {
     expect(await provider.listPlaylists()).toMatchObject({ ok: false, reason: 'notAllowlisted' });
   });
 });
+
+describe('SpotifyProvider: sign out (D33)', () => {
+  it('signOut deletes the saved tokens', async () => {
+    const { auth, store } = setup({});
+    await auth.signOut();
+    expect(auth.isSignedIn()).toBe(false);
+    expect(store.load()).toBeNull();
+  });
+
+  it("signedOut forgets the old account's playlist, so it isn't taken as an override", async () => {
+    const { provider, auth, store, requests } = setup({
+      'GET /me/player': [player(OTHER, false), player(OTHER, true)],
+      'PUT /me/player/play': [noContent, noContent],
+    });
+    expect(await play(provider)).toEqual({ outcome: 'ok' }); // lastStarted = FOCUS
+    await auth.signOut();
+    provider.signedOut();
+    await store.save(TOKENS); // signed in again (another account)
+    expect(await play(provider)).toEqual({ outcome: 'ok' }); // without the reset: 'overridden'
+    expect(requests.filter((r) => r.startsWith('PUT'))).toHaveLength(2);
+  });
+
+  it('signedOut clears "Premium required", so the next account is tried', async () => {
+    const { provider, api } = setup({
+      'GET /me/player': [player(OTHER, false), player(OTHER, false)],
+      'PUT /me/player/play': [error(403, 'Player command failed: Premium required', 'PREMIUM_REQUIRED'), noContent],
+    });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'premiumRequired' });
+    provider.signedOut();
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(api.calls).toBe(4);
+  });
+});

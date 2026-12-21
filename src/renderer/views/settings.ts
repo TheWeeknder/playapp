@@ -1,6 +1,6 @@
 import { PROCESS_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
-import { accountText, canSignIn, SETTING_FIELDS } from '../model.js';
+import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, muted, nonNull } from './common.js';
 
@@ -103,7 +103,9 @@ function account(ui: Ui, act: Actions): HTMLElement[] {
       { class: 'row' },
       h('span', {}, accountText(view)),
       canSignIn(view) ? h('button', { type: 'button', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
+      canSignOut(view) ? h('button', { type: 'button', onclick: () => act.signOut() }, 'Sign out') : null,
     ),
+    ...(view.mode === 'spotify' ? [muted(OTHER_ACCOUNT_NOTE)] : []),
     ...nonNull(errorFor(ui, 'account')),
   ];
 }

@@ -22,6 +22,7 @@ const CHANNELS = [
   'apps:running',
   'playlists:list',
   'account:sign-in',
+  'account:sign-out',
   'playback:test',
   'hold:start',
   'hold:stop',

@@ -263,6 +263,9 @@ const actions: Actions = {
   async signIn() {
     await change('account', 'account:sign-in', undefined);
   },
+  async signOut() {
+    await change('account', 'account:sign-out', undefined);
+  },
   async startHold(minutes) {
     await change('hold', 'hold:start', { minutes });
   },

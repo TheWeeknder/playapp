@@ -4,6 +4,7 @@ import {
   accountText,
   appCandidates,
   canSignIn,
+  canSignOut,
   parseSetting,
   SETTING_FIELDS,
   settingsChange,
@@ -186,5 +187,12 @@ describe('account', () => {
     expect(canSignIn({ mode: 'spotify', status: 'signedIn' })).toBe(false);
     expect(canSignIn({ mode: 'spotify', status: 'signingIn' })).toBe(false);
     expect(canSignIn({ mode: 'mock', status: 'mock' })).toBe(false);
+  });
+
+  it('offers sign-out only when signed in (D33)', () => {
+    expect(canSignOut({ mode: 'spotify', status: 'signedIn' })).toBe(true);
+    expect(canSignOut({ mode: 'spotify', status: 'signedOut' })).toBe(false);
+    expect(canSignOut({ mode: 'spotify', status: 'signingIn' })).toBe(false);
+    expect(canSignOut({ mode: 'mock', status: 'mock' })).toBe(false);
   });
 });
