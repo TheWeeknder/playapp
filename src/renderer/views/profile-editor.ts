@@ -11,8 +11,7 @@ export function profileEditor(ui: Ui, profile: ProfileView, act: Actions): HTMLE
   return h(
     'section',
     {},
-    h('button', { type: 'button', class: 'link', onclick: () => act.open(null) }, '← All profiles'),
-    h('h2', {}, profile.name),
+    h('h1', {}, profile.name),
     reason === null ? null : h('p', { class: 'notice' }, `Inactive. ${reason}`),
     nameSection(ui, profile, act),
     appsSection(ui, profile, act),
@@ -47,7 +46,7 @@ function nameSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] 
 
 function appsSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
   return [
-    h('h3', {}, 'Apps'),
+    h('h2', {}, 'Apps'),
     profile.apps.length === 0
       ? muted('No apps yet. When you focus one of this profile’s apps, its playlist starts.')
       : h(
@@ -111,7 +110,7 @@ function candidates(ui: Ui, profile: ProfileView, list: Loadable<AppChoice[]>, a
 
 function playlistSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
   return [
-    h('h3', {}, 'Playlist'),
+    h('h2', {}, 'Playlist'),
     profile.playlist === null
       ? muted('No playlist yet.')
       : h(

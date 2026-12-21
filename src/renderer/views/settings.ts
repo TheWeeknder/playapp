@@ -6,7 +6,7 @@ import { errorFor, muted, nonNull } from './common.js';
 
 /** Timings, the ignore list, start with Windows and the Spotify account. */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
-  return h('section', {}, timings(ui, act), ignoreList(ui, act), startup(ui, act), account(ui, act));
+  return h('section', {}, h('h1', {}, 'Settings'), timings(ui, act), ignoreList(ui, act), startup(ui, act), account(ui, act));
 }
 
 function timings(ui: Ui, act: Actions): HTMLElement[] {

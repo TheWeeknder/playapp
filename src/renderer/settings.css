@@ -44,9 +44,27 @@ body {
   margin: 0;
 }
 
+/* Every render rebuilds the page, so the browser has nothing stable to anchor scrolling to. */
+html {
+  overflow-anchor: none;
+}
+
 main {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  align-items: start;
+}
+
+.content {
+  box-sizing: border-box;
   max-width: 760px;
-  padding: 24px 32px 40px;
+  padding: 32px 36px 48px 24px;
+}
+
+@media (max-width: 760px) {
+  main {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
 }
 
 h1,
@@ -290,34 +308,157 @@ input[type="checkbox"] {
   width: 6em;
 }
 
+/* The unit note has one width, so the number boxes line up. */
+.field label > span:last-child {
+  min-width: 9em;
+  text-align: right;
+}
+
+.panel > .field:first-child {
+  padding-top: 0;
+}
+
 .field p {
   margin: 2px 0 0;
 }
 
-/* Header, tabs and hold */
+/* Sidebar (D38). The page itself scrolls the content, so a re-render keeps its place;
+   the sidebar stays put beside it. */
 
-header > .muted {
-  margin: 0 0 12px;
-}
-
-.tabs {
+.sidebar {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  height: 100vh;
+  overflow-y: auto;
   display: flex;
+  flex-direction: column;
   gap: 4px;
-  margin: 16px 0 0;
+  padding: 16px 12px;
 }
 
-.tab {
-  background: none;
-  border-color: transparent;
+.brand {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px 16px;
 }
 
-.tab.active {
-  background: var(--subtle);
+.brand strong {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 28px;
   font-weight: 600;
 }
 
+.caption {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+.profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profiles .row {
+  margin: 8px 0 0;
+  flex-wrap: nowrap;
+}
+
+.profiles .row input[type="text"] {
+  min-width: 0;
+}
+
+.profiles .error {
+  margin: 4px 12px;
+}
+
+/* A sidebar entry, as in Windows Settings: a soft fill, and an accent pill when it's open. */
+.nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: none;
+  border: none;
+  text-align: left;
+  white-space: normal;
+}
+
+.nav-item:hover {
+  background: var(--subtle);
+}
+
+.nav-item:active {
+  background: var(--subtle-press);
+}
+
+.nav-item[aria-current="page"] {
+  background: var(--subtle);
+}
+
+.nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.nav-item .caption {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-item .name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.nav-item.settings {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-item.settings::after {
+  content: "\E713";
+  order: -1;
+  font-family: var(--icons);
+  font-size: 16px;
+}
+
 .hold {
-  margin: 8px 0;
+  margin: auto 0 8px;
+  padding: 12px 12px 0;
+  border-top: 1px solid var(--stroke);
+}
+
+.hold .row {
+  gap: 4px;
+}
+
+.hold .row > span {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.hold button {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
 }
 
 .hold p {

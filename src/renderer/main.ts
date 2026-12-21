@@ -4,9 +4,8 @@ import { renameTo, selectedAfterChange, settingsChange } from './model.js';
 import type { Actions, Drafts, Loadable, Scope, Ui } from './ui.js';
 import { holdBar } from './views/hold.js';
 import { profileEditor } from './views/profile-editor.js';
-import { profileList } from './views/profiles.js';
+import { profileNav, welcomePane } from './views/profiles.js';
 import { settingsPage } from './views/settings.js';
-import { setupPanel } from './views/setup.js';
 
 const root = document.getElementById('app');
 if (root === null) throw new Error('settings.html has no #app element');
@@ -28,34 +27,36 @@ function render(): void {
   const state = ui;
   const { app } = state;
   const selected = app.profiles.find((p) => p.id === state.selectedId);
-  const tab = (name: Ui['tab'], label: string) =>
-    h(
-      'button',
-      {
-        type: 'button',
-        class: state.tab === name ? 'tab active' : 'tab',
-        'aria-pressed': String(state.tab === name),
-        onclick: () => actions.showTab(name),
-      },
-      label,
-    );
+  const onSettings = state.tab === 'settings';
   patch(
     main,
     h(
-      'header',
-      {},
-      h('h1', {}, 'playapp'),
-      h('p', { class: 'muted' }, app.trayStatus),
+      'aside',
+      { class: 'sidebar' },
+      h('div', { class: 'brand' }, h('strong', {}, 'playapp'), h('span', { class: 'caption', role: 'status' }, app.trayStatus)),
+      profileNav(state, actions),
       holdBar(state, actions),
-      h('nav', { class: 'tabs' }, tab('profiles', 'Profiles'), tab('settings', 'Settings')),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'nav-item settings',
+          'aria-current': onSettings ? 'page' : null,
+          onclick: () => actions.showTab('settings'),
+        },
+        'Settings',
+      ),
     ),
-    app.importNotice === null ? null : h('p', { class: 'notice' }, `Import failed: ${app.importNotice}`),
-    state.tab === 'profiles' ? setupPanel(state) : null,
-    state.tab === 'settings'
-      ? settingsPage(state, actions)
-      : selected === undefined
-        ? profileList(state, actions)
-        : profileEditor(state, selected, actions),
+    h(
+      'div',
+      { class: 'content' },
+      app.importNotice === null ? null : h('p', { class: 'notice' }, `Import failed: ${app.importNotice}`),
+      onSettings
+        ? settingsPage(state, actions)
+        : selected === undefined
+          ? welcomePane(state)
+          : profileEditor(state, selected, actions),
+    ),
   );
 }
 
@@ -131,11 +132,14 @@ const actions: Actions = {
     ui.tab = tab;
     ui.error = null;
     render();
+    window.scrollTo(0, 0);
   },
   open(profileId) {
     if (ui === null) return;
+    ui.tab = 'profiles';
     resetEditor(ui, profileId);
     render();
+    window.scrollTo(0, 0);
     if (profileId !== null) {
       void load(
         () => invoke('apps:recent', undefined),
