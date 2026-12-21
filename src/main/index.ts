@@ -26,6 +26,8 @@ import { PlayController, statusFor } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
 import { StateHub } from './state-hub.js';
 import { createTray, type AppTray } from './tray/tray.js';
+import { clockTime, holdText, type HoldMinutes, type HoldView } from '../shared/hold.js';
+import type { Hold } from './core/types.js';
 import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/settings-window.js';
 
 // Kept at module level so the tray icon isn't garbage-collected.
@@ -82,13 +84,24 @@ async function main(): Promise<void> {
         ignoredApps: settings.ignoredApps(),
         account: accountView(music.auth, music.isSigningIn()),
         trayStatus,
+        hold: holdView(switcher.holdState()),
         importNotice: imported.status === 'failed' ? imported.message : null,
         ownProcess,
       }),
   });
   hub = stateHub;
 
-  const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect));
+  // "Keep current music" (D31): in memory only, so a restart starts with switching on.
+  let releasingByUser = false;
+  const onHoldChanged = (hold: Hold | null) => {
+    if (hold === null) {
+      player.allowSwitching(); // music picked by hand during the hold isn't an override
+      if (!releasingByUser) log('hold: off (timer)');
+    }
+    tray?.setHold(holdText(holdView(hold), clockTime));
+    stateHub.publish();
+  };
+  const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect), onHoldChanged);
   configService.onChange((next) => switcher.updateConfig(next)); // edits take effect live (D23)
   const player = new PlayController(
     music.provider,
@@ -111,6 +124,24 @@ async function main(): Promise<void> {
     else switcher.focus(reading.processName, reading.title);
   });
 
+  const startHold = (minutes: HoldMinutes, source: string): HoldView => {
+    log(`${source}: keep current music`);
+    switcher.hold(minutes === null ? null : minutes * 60_000);
+    log(`hold: on (${minutes === null ? 'until turned off' : `${minutes} min`})`);
+    return holdView(switcher.holdState());
+  };
+  /** Resume and "Let playapp switch again": ends the hold and the manual-override pause. */
+  const letSwitchAgain = (source: string): HoldView => {
+    const resumed = player.resume();
+    releasingByUser = true;
+    const released = switcher.release();
+    releasingByUser = false;
+    if (resumed) switcher.resumeAuto();
+    log(`${source}${resumed || released ? '' : ' (nothing to resume)'}`);
+    if (released) log('hold: off (by you)');
+    return holdView(switcher.holdState());
+  };
+
   registerIpc(
     createHandlers({
       profiles,
@@ -122,6 +153,8 @@ async function main(): Promise<void> {
       playlists: music.provider,
       signIn: async () => stateHub.setStatus(await music.signIn()),
       testPlayback: (profileId, uri) => player.test(profileId, uri),
+      holdStart: (minutes) => startHold(minutes, 'window'),
+      holdStop: () => letSwitchAgain('window: let playapp switch again'),
       ownProcess,
       changed: () => stateHub.publish(),
       log,
@@ -138,11 +171,8 @@ async function main(): Promise<void> {
       log('tray: sign in');
       void music.signIn().then((text) => stateHub.setStatus(text));
     },
-    onResume: () => {
-      const resumed = player.resume();
-      log(`tray: resume${resumed ? '' : ' (nothing to resume)'}`);
-      if (resumed) switcher.resumeAuto();
-    },
+    onHold: (minutes) => void startHold(minutes, 'tray'),
+    onResume: () => void letSwitchAgain('tray: resume'),
     onQuit: () => {
       log('quitting');
       watcher.stop();
@@ -153,6 +183,10 @@ async function main(): Promise<void> {
     },
   });
   tray.setStatus(music.initialStatus);
+}
+
+function holdView(hold: Hold | null): HoldView {
+  return hold === null ? { on: false } : { on: true, until: hold.until };
 }
 
 type Music = {

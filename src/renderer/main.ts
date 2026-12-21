@@ -2,6 +2,7 @@ import type { AppState, Channel, Request, Response, Result } from '../shared/ipc
 import { h, patch } from './dom.js';
 import { renameTo, selectedAfterChange, settingsChange } from './model.js';
 import type { Actions, Drafts, Loadable, Scope, Ui } from './ui.js';
+import { holdBar } from './views/hold.js';
 import { profileEditor } from './views/profile-editor.js';
 import { profileList } from './views/profiles.js';
 import { settingsPage } from './views/settings.js';
@@ -44,6 +45,7 @@ function render(): void {
       {},
       h('h1', {}, 'playapp'),
       h('p', { class: 'muted' }, app.trayStatus),
+      holdBar(state, actions),
       h('nav', { class: 'tabs' }, tab('profiles', 'Profiles'), tab('settings', 'Settings')),
     ),
     app.importNotice === null ? null : h('p', { class: 'notice' }, `Import failed: ${app.importNotice}`),
@@ -260,6 +262,12 @@ const actions: Actions = {
   },
   async signIn() {
     await change('account', 'account:sign-in', undefined);
+  },
+  async startHold(minutes) {
+    await change('hold', 'hold:start', { minutes });
+  },
+  async releaseHold() {
+    await change('hold', 'hold:stop', undefined);
   },
 };
 

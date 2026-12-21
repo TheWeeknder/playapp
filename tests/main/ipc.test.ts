@@ -23,6 +23,7 @@ let tested: [string, string][];
 let playlistResult: Awaited<ReturnType<PlaylistSource['listPlaylists']>>;
 let signedIn: boolean;
 let testResult: PlayResult;
+let holds: (number | null | 'stop')[];
 
 beforeEach(() => {
   db = Db.open(':memory:');
@@ -38,6 +39,7 @@ beforeEach(() => {
   signedIn = false;
   playlistResult = { ok: true, playlists: [{ uri: URI, name: 'Deep work', trackCount: 3 }] };
   testResult = { outcome: 'ok' };
+  holds = [];
 
   // An auth object that holds real-looking secrets: none of them may ever reach a response.
   const auth = {
@@ -57,6 +59,7 @@ beforeEach(() => {
         ignoredApps: settings.ignoredApps(),
         account: account(),
         trayStatus: 'Idle',
+        hold: { on: false },
         importNotice: null,
         ownProcess: 'electron.exe',
       }),
@@ -69,6 +72,14 @@ beforeEach(() => {
     testPlayback: async (profileId, uri) => {
       tested.push([profileId, uri]);
       return testResult;
+    },
+    holdStart: (minutes) => {
+      holds.push(minutes);
+      return { on: true, until: minutes === null ? null : 1_000 };
+    },
+    holdStop: () => {
+      holds.push('stop');
+      return { on: false };
     },
     ownProcess: 'electron.exe',
     changed: () => changes++,
@@ -236,6 +247,7 @@ describe('handlers', () => {
       'ignored:add': { processName: 'Discord.exe' },
       'ignored:remove': { processName: 'Discord.exe' },
       'playback:test': { profileId: p.id },
+      'hold:start': { minutes: 60 },
       'profiles:delete': { profileId: p.id },
     };
     const responses: unknown[] = [];
@@ -246,5 +258,25 @@ describe('handlers', () => {
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain('someone@example.com');
     expect(responses.every((r) => (r as { ok: boolean }).ok)).toBe(true);
+  });
+});
+
+describe('keep current music over IPC (D31)', () => {
+  it('accepts only the preset timers or null', () => {
+    for (const minutes of [30, 60, 120, null]) expect(VALIDATORS['hold:start']({ minutes })).toEqual({ minutes });
+    for (const minutes of [45, 0, '60', 60.5, undefined]) {
+      expect(() => VALIDATORS['hold:start']({ minutes })).toThrow(/minutes|missing/);
+    }
+    expect(() => VALIDATORS['hold:start']({ minutes: 30, extra: 1 })).toThrow(/unknown field/);
+    expect(() => VALIDATORS['hold:stop']({ any: 1 })).toThrow(/no arguments/);
+  });
+
+  it('starts and stops the hold through the given functions', async () => {
+    expect(await value(handlers['hold:start']({ minutes: 30 }))).toEqual({ on: true, until: 1_000 });
+    expect(await value(handlers['hold:start']({ minutes: null }))).toEqual({ on: true, until: null });
+    expect(await value(handlers['hold:stop'](undefined))).toEqual({ on: false });
+    expect(holds).toEqual([30, null, 'stop']);
+    expect((await handlers['hold:start']({ minutes: 45 })).ok).toBe(false);
+    expect(holds).toHaveLength(3);
   });
 });

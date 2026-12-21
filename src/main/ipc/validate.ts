@@ -1,4 +1,5 @@
 import { PLAYLIST_INPUT_MAX, PLAYLIST_NAME_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
+import { HOLD_PRESETS_MIN } from '../../shared/hold.js';
 import type { Channel, Request } from '../../shared/ipc.js';
 import { ValidationError } from '../data/validation.js';
 
@@ -58,6 +59,14 @@ export const VALIDATORS: Validators = {
   'apps:running': none,
   'playlists:list': none,
   'account:sign-in': none,
+  'hold:stop': none,
+  'hold:start': (input) => {
+    const { minutes } = object(input, ['minutes']);
+    if (minutes === null) return { minutes };
+    const preset = HOLD_PRESETS_MIN.find((m) => m === minutes);
+    if (preset === undefined) fail(`"minutes" must be ${HOLD_PRESETS_MIN.join(', ')} or null.`, 'minutes');
+    return { minutes: preset };
+  },
   'profiles:create': (input) => {
     const o = object(input, ['name']);
     return { name: profileName(o.name) };

@@ -1,3 +1,4 @@
+import type { HoldMinutes } from '../shared/hold.js';
 import type { AppChoice, AppState, PlaylistChoiceView } from '../shared/ipc.js';
 import type { SettingKey } from './model.js';
 
@@ -9,7 +10,7 @@ export type Loadable<T> =
   | { status: 'failed'; message: string };
 
 /** Where an error from the main process is shown. */
-export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account';
+export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account' | 'hold';
 
 export type Drafts = {
   newName: string;
@@ -60,4 +61,8 @@ export type Actions = {
   ignoreApp(processName?: string): void;
   unignoreApp(processName: string): void;
   signIn(): void;
+  /** "Keep current music" with a timer, or until turned off (null). */
+  startHold(minutes: HoldMinutes): void;
+  /** "Let playapp switch again". */
+  releaseHold(): void;
 };

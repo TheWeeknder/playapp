@@ -1,3 +1,4 @@
+import type { HoldMinutes, HoldView } from '../../shared/hold.js';
 import type { AccountView, AppChoice, AppState, Channel, Request, Response, Result } from '../../shared/ipc.js';
 import { profileView, settingsView } from '../app-state.js';
 import { appKey } from '../core/config.js';
@@ -21,6 +22,10 @@ export type HandlerDeps = {
   playlists: PlaylistSource;
   signIn: () => Promise<void>;
   testPlayback: (coreProfileId: string, playlistUri: string) => Promise<PlayResult>;
+  /** "Keep current music" (D31); its changes reach the window through the hold callback. */
+  holdStart: (minutes: HoldMinutes) => HoldView;
+  /** "Let playapp switch again". */
+  holdStop: () => HoldView;
   ownProcess: string;
   /** Called after every successful change: pushes the new state to the window and the tray. */
   changed: () => void;
@@ -153,6 +158,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       },
       true,
     ),
+    'hold:start': handler('hold:start', ({ minutes }) => deps.holdStart(minutes)),
+    'hold:stop': handler('hold:stop', () => deps.holdStop()),
     'playback:test': handler('playback:test', async ({ profileId }) => {
       const profile = profiles.list().find((p) => p.id === profileId);
       if (profile === undefined) throw new ValidationError('notFound', 'That profile no longer exists.');

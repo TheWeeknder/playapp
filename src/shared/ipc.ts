@@ -4,6 +4,8 @@
  * Nothing here can carry a token: views are built from these types, never from auth objects.
  */
 
+import type { HoldMinutes, HoldView } from './hold.js';
+
 export type ErrorCode = 'invalid' | 'conflict' | 'notFound' | 'unavailable' | 'internal';
 
 export type Result<T> =
@@ -38,6 +40,8 @@ export type AppState = {
   neutral: { builtIn: string[]; explorerOverlays: string[]; ownProcess: string };
   account: AccountView;
   trayStatus: string;
+  /** "Keep current music" (D31). */
+  hold: HoldView;
   /** Set when the one-time skeleton.config.json import failed: the reason, for the user. */
   importNotice: string | null;
 };
@@ -69,6 +73,9 @@ export interface IpcApi {
   'playlists:list': { request: undefined; response: PlaylistChoiceView[] };
   'account:sign-in': { request: undefined; response: AccountView };
   'playback:test': { request: { profileId: number }; response: { status: string } };
+  'hold:start': { request: { minutes: HoldMinutes }; response: HoldView };
+  /** "Let playapp switch again": ends the hold and the manual-override pause. */
+  'hold:stop': { request: undefined; response: HoldView };
 }
 
 export type Channel = keyof IpcApi;
@@ -92,6 +99,8 @@ export const CHANNELS = [
   'playlists:list',
   'account:sign-in',
   'playback:test',
+  'hold:start',
+  'hold:stop',
 ] as const satisfies readonly Channel[];
 
 // Compile-time check that CHANNELS lists every channel of IpcApi.

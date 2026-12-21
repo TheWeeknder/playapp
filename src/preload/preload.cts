@@ -23,6 +23,8 @@ const CHANNELS = [
   'playlists:list',
   'account:sign-in',
   'playback:test',
+  'hold:start',
+  'hold:stop',
 ] as const satisfies readonly Channel[];
 
 // Compile-time check that the list has every channel.

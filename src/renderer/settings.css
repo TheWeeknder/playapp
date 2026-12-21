@@ -143,3 +143,17 @@ button.danger {
 .field p {
   margin: 2px 0 0;
 }
+
+.hold {
+  margin: 8px 0;
+}
+
+.hold p {
+  margin: 0;
+}
+
+.hold.on {
+  padding: 4px 12px;
+  border: 1px solid #c90;
+  border-radius: 4px;
+}
