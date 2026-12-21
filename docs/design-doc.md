@@ -11,12 +11,12 @@
 | D5 | Music behind a MusicProvider interface, with a mock provider for demos and tests | Decided |
 | D6 | Switching logic as a pure state machine, separate from OS and Spotify code | Built (Spike C) |
 | D7 | Electron + TypeScript (not Tauri) | Decided |
-| D8 | SQLite for local storage | Decided |
+| D8 | SQLite for local storage | Built (`node:sqlite`, see D21) |
 | D9 | Unlinked apps never change what's playing | Decided |
 | D10 | TypeScript strict mode, Vitest, ESLint | Decided |
 | D11 | Neutral windows are ignored completely (see section 5) | Decided |
 | D12 | The dwell timer pauses while the PC is locked (detected by LockApp.exe) | Built (Spike C) |
-| D13 | `Spotify.exe` is neutral: it is in `ignoredApps` by default, which behaves exactly like a neutral window. | Decided |
+| D13 | `Spotify.exe` is neutral by default: the user's ignore list starts with it, and the user can remove it. Ignored apps behave exactly like neutral windows. | Built |
 | D14 | Clamp input timestamps to max(previous, current). | Decided |
 | D15 | Reactive Premium detection: the app can't tell Premium from Free in advance, so it learns it from a 403 `PREMIUM_REQUIRED` on `play` and tells the user that playback needs Premium. | Decided |
 | D16 | Pre-switch `GET /me/player`: if `context.uri` is already the target, don't send `play`. Never restart what's already playing. | Decided |
@@ -24,6 +24,16 @@
 | D18 | Play with `device_id` when no device is active: list devices and play on the computer's device. An empty list means "open Spotify". | Decided |
 | D19 | Tolerant 2xx and 403 handling: treat any 2xx as success without parsing the body, and treat `403 Restriction violated` as "not allowed in the current state". | Decided |
 | D20 | `GET /me` allowlist check after login: a 403 "not registered" means the account isn't on the app's allowlist. | Decided |
+| D21 | SQLite through Node's built-in `node:sqlite` (no native dependency), behind a small `Db` wrapper so the driver can be swapped. Only SQL that SQLite 3.50 supports (the tests run on Node 22, the app on Electron's Node 24). | Built |
+| D22 | Schema versions in `PRAGMA user_version`. Migrations are forward-only, one transaction each. An existing database is copied to `playapp.db.bak-v<old>` first, and a database newer than the app is refused with a message. | Built |
+| D23 | Profile and settings edits apply live (rule below). | Built |
+| D24 | An incomplete profile (no apps or no playlist) is saved but inactive: it's left out of the switching config, and the window marks it "inactive". | Built |
+| D25 | Settings window in plain TypeScript: no framework, no bundler. View logic lives in pure `model.ts` functions tested in Vitest; the DOM is checked by hand. | Built |
+| D26 | Electron security: the page is served from a custom `app://settings/` protocol (only `dist/renderer` and `dist/shared`), with sandbox, context isolation, no Node integration, a CSP, navigation and new windows blocked, and permission requests denied. A typed preload exposes allowlisted channels; the main process checks the sender and validates every request. No token reaches the window. | Built |
+| D27 | App picker: apps focused this session (in memory, process name and exe description only), `tasklist` on demand, or typing the name. Window titles are never used. | Built |
+| D28 | One-time import of `skeleton.config.json` into the database. The file is kept; a failed import is shown in the window and retried at the next start. | Built |
+| D29 | Profile ids are database integers that are never reused. Logs name profiles by id, never by name. | Built |
+| D30 | Settings bounds: enter dwell 3–120 s, leave dwell 5–600 s, manual-override pause 1–60 min. Checked in the window, the main process and the schema. | Built |
 
 ## 5. Neutral windows
 
@@ -36,16 +46,34 @@ A neutral window is ignored completely (D11). Focusing it never starts, cancels 
 | `SearchHost.exe` | Start menu and search |
 | `LockApp.exe` | Lock screen; while it has focus the dwell timer pauses (D12) |
 | `ShellExperienceHost.exe`, `ShellHost.exe` | Tray overflow and notification area, which take focus when the user opens playapp's tray icon |
-| `explorer.exe` with title `""`, `Task Switching`, `TaskbarExtendedUIFlyout` or `UnlockingWindow` | Alt-Tab, taskbar flyouts and the unlock animation. File Explorer folder windows are also `explorer.exe` but have other titles, so they are **not** neutral. |
+| `explorer.exe` with title `""`, `Task Switching`, `TaskbarExtendedUIFlyout`, `UnlockingWindow` or `Program Manager` | Alt-Tab, the taskbar and its flyouts, the unlock animation and the desktop (`Program Manager` is the desktop window's title; added without a live check). File Explorer folder windows are also `explorer.exe` but have other titles, so they are **not** neutral. |
 | No focused window | Nothing to match |
 
 **Also neutral:**
-- **playapp's own process**, so using its tray menu doesn't cancel a dwell. It is the basename of the running executable: `electron.exe` in dev, `playapp.exe` when packaged. So `electron.exe` is never neutral in the packaged build. It can't be in a profile.
-- **The ignore list** (`ignoredApps`). It defaults to `Spotify.exe` (D13), because the music app is a control surface, not an activity. Setting the list replaces the default. An app can't be in both a profile and the ignore list.
+- **playapp's own process**, so using its tray menu or settings window doesn't cancel a dwell. It is the basename of the running executable: `electron.exe` in dev, `playapp.exe` when packaged. So `electron.exe` is never neutral in the packaged build.
+- **The ignore list**, a table in `playapp.db` that the user edits in the settings window. It starts with `Spotify.exe` (D13), because the music app is a control surface, not an activity, and the user can remove it.
+
+The settings window shows the built-in entries and playapp's own process read-only.
 
 **Rules:**
 - Process names are compared case-insensitively.
+- The built-in neutral apps and playapp's own process can't be linked to a profile or added to the ignore list. An app can't be in both a profile and the ignore list.
+- `explorer.exe` can be linked: then File Explorer windows count as that profile's app, while the overlay titles above stay neutral.
 - The `explorer.exe` check is the only place a window title is read (D3 still holds for matching profiles). Titles are never stored or logged.
+
+## 6. Live config changes (D23)
+
+An edit in the settings window is written and the switching config rebuilt in one transaction; if the new config is invalid, the write is rolled back. The core then gets a `configChanged` input:
+
+1. **Re-map:** the focused app is looked up again in the new config.
+2. **Pending dwell:** it stays, with its deadline unchanged, only if the focused app still maps to the same profile. Otherwise it's dropped; if the app now maps to another profile, a new dwell starts now. A dwell for a deleted profile never plays.
+3. **Profile that is playing:**
+   - **Deleted:** nothing is sent and the music keeps playing; the next linked app uses the enter dwell.
+   - **Apps changed:** nothing is sent (an app that's no longer linked follows D9).
+   - **Playlist changed:** the profile no longer counts as playing, so if its app is focused, the new playlist starts after the enter dwell, never instantly (D16 still prevents a restart of the same playlist).
+4. **Timings changed:** running dwells and pauses keep their deadlines; new values apply from the next one.
+5. **Manual-override pause:** kept.
+6. **A play still in flight for a deleted profile:** its result is ignored.
 
 ## Spikes
 

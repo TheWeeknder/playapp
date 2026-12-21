@@ -1,0 +1,115 @@
+# Dashboard milestone: SQLite data layer + settings window
+
+## Goal
+
+Move profiles, app links, playlists and settings from the gitignored `skeleton.config.json` into SQLite (D8), and add a settings window, opened from the tray, to manage them. The v1 success test must keep passing: focus a linked app and its playlist starts after the dwell.
+
+Date: 2026-12-20. Windows 11, Node 22.19 (tests), Electron 45.8.2 (bundles Node 24.24.0). No new dependencies.
+
+## Design
+
+- **Storage (D21, D22):**
+  - `%APPDATA%\playapp\playapp.db` (Electron's `userData`), in dev and packaged. Never in the repo.
+  - Built-in `node:sqlite` (`DatabaseSync`). It works in both runtimes: SQLite 3.50.4 under Node 22 (with an `ExperimentalWarning` in tests) and 3.54.1 in Electron. Foreign keys are on by default, and set explicitly anyway.
+  - The `Db` wrapper (`src/main/db/database.ts`) sets `foreign_keys`, `busy_timeout=2000` and WAL, and has nested transactions through savepoints.
+  - Migration 1 creates:
+    - `profiles`: `AUTOINCREMENT` ids, never reused (D29); unique case-insensitive names of 1–40 characters.
+    - `profile_apps`: the process name is the primary key, so an app belongs to one profile.
+    - `profile_playlists`: one per profile, with the name as a display cache only.
+    - `ignored_apps`: seeded with `Spotify.exe`.
+    - `settings`: one row, with the D30 bounds as `CHECK`s.
+    - `meta`.
+  - Backups come from `VACUUM INTO`.
+- **Layers:**
+  - **Repositories** behind interfaces (`Store`).
+  - **Services** check the input and give readable errors (`ValidationError` with a code: invalid, conflict, notFound, unavailable).
+  - **`ConfigService`** builds the core's config from active profiles only (D24). A write and the rebuild share one transaction, so an invalid config rolls the write back. It notifies once per change.
+  - **The core** never sees SQL.
+- **Live changes (D23):**
+  - The pure input `configChanged` and `Switcher.updateConfig()`.
+  - The state gained `focusedApp` (in memory) and `currentPlaylistId`.
+  - The rule is in the design doc, section 6.
+- **Import (D28):**
+  - Runs once at the first start: the old flat format becomes profile `focus` with `Code.exe`, and the profiles format is imported as is. The file is kept.
+  - A failure is logged without details, shown in the window, and retried at the next start.
+  - It's skipped when profiles already exist.
+- **Settings window (D25, D26):**
+  - `app://settings/renderer/settings.html`. The protocol serves only `dist/renderer/**` and `dist/shared/**` `.html`/`.js`/`.css`, with `nosniff` and the CSP as a header (and a meta tag).
+  - The window has sandbox, context isolation, no Node integration and `webSecurity`. `will-navigate` is cancelled, `window.open` is denied, and every permission request is refused. DevTools are on only when not packaged.
+  - Closing the window doesn't quit the tray app (`window-all-closed` is handled).
+  - **Preload:** a sandboxed preload must be CommonJS, so it's `preload.cts` → `preload.cjs`, and it may only `require('electron')`. It exposes `window.playapp.invoke(channel, request)` for 15 allowlisted channels, and `onStateChanged`.
+  - **IPC:**
+    - The main process refuses any sender outside `app://settings/` and validates every request: types, lengths, no unknown keys.
+    - Handlers return `Result`s and never throw. Unexpected errors become a generic message plus a log line.
+    - The window's views are built from types with no token fields, and a test checks that no response contains a token or an email.
+  - **Renderer:**
+    - Plain TS compiled by its own `tsconfig.renderer.json` (with DOM); the root config excludes `src/renderer`. `npm run typecheck` runs both.
+    - `h()` builds elements with text nodes only (no HTML strings) and attaches listeners (no inline handlers).
+    - A re-render keeps focus and cursor in the input being typed in.
+  - **Screens:**
+    - Profiles: list, create, rename, delete, apps, playlist, test playback.
+    - Settings: timings, ignore list, Spotify account.
+- **App picker (D27):**
+  - Apps focused this session (the last 20, in memory, process name and exe description).
+  - "Show running apps" (`tasklist /fo csv /nh`, session 0 left out).
+  - Typing.
+  - The built-in neutral apps and playapp's own process are never offered.
+- **Playlists:**
+  - `GET /me/playlists?limit=50`, following `next` up to 40 pages. `null` items, items with no URI or name, and duplicates are skipped, and `total` is ignored. Only the count is logged.
+  - The mock lists 3 fixed `mock:` playlists.
+  - Names are refreshed in the display cache each time the picker loads. They're never logged.
+- **Test playback:** plays the profile's playlist with `force`, queued with the automatic plays. The result isn't reported to the core, and the window shows it like the tray does.
+- **Logs:** profiles are named by id, never by name (D29). Still no titles, tokens or playlist names.
+
+## Results
+
+**Automated:** 344 tests pass. `npx tsc --noEmit`, `npm run typecheck`, `npm run lint` and `npm run build` are clean after every commit, all run from `C:\…`.
+
+| Commit | What | Tests after |
+|---|---|---|
+| `4f5c1a6` | `node:sqlite` wrapper and migrations: constraints, every bound just inside and outside, backup, newer DB refused | 179 |
+| `6f8f0aa` | Repositories on `:memory:` | 188 |
+| `56e61d9` | Live config updates: every D23 case, random `configChanged` in the property test, built-in neutral apps rejected | 216 |
+| `e07704c` | Services: every message, inactive profiles, rollback, one notification per change | 244 |
+| `56b351f` | One-time import | 250 |
+| `e099f3d` | Profiles from SQLite | 251 |
+| `02ce407` | Playlist listing against a fake Spotify (paging, skips, cap, call counts), test playback | 260 |
+| `d42e419` | IPC validators and handlers, sender check, no-token check, `tasklist` parsing, recent apps | 292 |
+| `85d81ea` | `app://` resolver (traversal, encoded paths, other files refused), CSP matches the HTML, state hub | 313 |
+| `057c4b7` | `model.ts`: sorting, summaries, app candidates, playlist filter, rename and selection rules | 322 |
+| `c82e7e4` | `model.ts`: setting fields and bounds, change request, account text | 344 |
+
+**Smoke runs** (Electron with `--user-data-dir=<temp>`, so the real `userData` wasn't touched; the temp folder was deleted afterwards):
+- after `e099f3d`: 2 profiles imported, and a play failed as `signedOut` after 10 s, as expected with no tokens;
+- after `85d81ea`: started cleanly with the protocol and IPC registered.
+
+A build check confirmed that every import in `dist/renderer` resolves to a URL the protocol serves.
+
+**Manual (2026-12-20):**
+
+| Check | Result |
+|---|---|
+| v1 success test after the switch to SQLite (`e099f3d`) | **Passed** |
+| Window security in DevTools: no `require`/`process`, only `invoke` and `onStateChanged`, unknown channel rejected, inline script blocked, navigation blocked | Not run yet |
+| Mock mode: whole window | Not run yet |
+| Real Spotify: picker lists every playlist, test playback, sign-in from the window | Not run yet |
+| Editing while running (D23): move an app during a dwell, delete the playing profile, change its playlist | Not run yet |
+| Timings and ignore list in the window | Not run yet |
+| `npm run package`: window opens, `node:sqlite` works | Not run yet |
+| `explorer.exe` linked: taskbar and desktop clicks stay neutral | Not run yet |
+
+## Problems found
+
+- **PowerShell 5.1 breaks `git commit -m` messages that contain double quotes:** the commit failed with `error: pathspec '…' did not match`. Commits are made with `git commit -F <file>` instead.
+- **The URL parser removes `.` and `..` (and `%2e`) before the protocol handler sees the path.** So `renderer/./settings.html` is simply the settings page. One test expectation was wrong and was fixed. Encoded paths still can't escape, because `%` and `\` aren't allowed.
+- **Electron quits when its last window closes**, which a tray app must not do: `app.on('window-all-closed', () => {})`.
+- **`tasklist` lists about 380 processes**, about 160 of them in session 0 (services). Session 0 is left out, and the list is only fetched on request.
+- **The Vitest drive-letter problem is unchanged.** Checks still run from `C:\…`.
+
+## Open questions
+
+- **`Program Manager`:** added as a neutral `explorer.exe` title for the desktop, without live data (Spike A logged no desktop click). Confirm with `explorer.exe` linked.
+- **`node:sqlite` is experimental:** re-check it at every Electron major upgrade. The `Db` wrapper is the only file that would change.
+- **There is no sign-out in the window**, and no "sign in with another account". Needed for v1?
+- **Renamed profiles:** logs use ids only, so old log lines can't be matched to names. A deliberate privacy trade-off.
+- **Recent apps start empty after every launch**, since they're kept in memory only. Typing and "Show running apps" cover the first use.
