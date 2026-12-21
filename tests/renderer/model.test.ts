@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ProfileView } from '../../src/shared/ipc.js';
+import type { ProfileView, SettingsView } from '../../src/shared/ipc.js';
 import {
+  accountText,
   appCandidates,
+  canSignIn,
+  parseSetting,
+  SETTING_FIELDS,
+  settingsChange,
   candidateNote,
   filterPlaylists,
   inactiveReason,
@@ -107,5 +112,79 @@ describe('forms', () => {
     expect(selectedAfterChange(profiles, 2)).toBe(2);
     expect(selectedAfterChange(profiles, 3)).toBeNull();
     expect(selectedAfterChange(profiles, null)).toBeNull();
+  });
+});
+
+describe('settings', () => {
+  const field = (key: string) => {
+    const found = SETTING_FIELDS.find((f) => f.key === key);
+    if (found === undefined) throw new Error(key);
+    return found;
+  };
+  const enter = field('enterDwellSec');
+  const leave = field('leaveDwellSec');
+  const override = field('overrideMin');
+
+  it('converts the millisecond bounds into seconds and minutes (D30)', () => {
+    expect([enter.min, enter.max, enter.unit]).toEqual([3, 120, 'second']);
+    expect([leave.min, leave.max, leave.unit]).toEqual([5, 600, 'second']);
+    expect([override.min, override.max, override.unit]).toEqual([1, 60, 'minute']);
+  });
+
+  it.each([
+    ['enterDwellSec', '3', 3],
+    ['enterDwellSec', '120', 120],
+    ['leaveDwellSec', '5', 5],
+    ['leaveDwellSec', '600', 600],
+    ['overrideMin', '1', 1],
+    ['overrideMin', ' 60 ', 60],
+  ])('accepts %s at its limit: %s', (key, raw, value) => {
+    expect(parseSetting(raw, field(key))).toEqual({ ok: true, value });
+  });
+
+  it.each([
+    ['enterDwellSec', '2', 'The wait before the first playlist must be between 3 seconds and 120 seconds.'],
+    ['enterDwellSec', '121', 'The wait before the first playlist must be between 3 seconds and 120 seconds.'],
+    ['leaveDwellSec', '4', 'The wait before switching playlists must be between 5 seconds and 600 seconds.'],
+    ['leaveDwellSec', '601', 'The wait before switching playlists must be between 5 seconds and 600 seconds.'],
+    ['overrideMin', '0', 'The pause after you change the music yourself must be between 1 minute and 60 minutes.'],
+    ['overrideMin', '61', 'The pause after you change the music yourself must be between 1 minute and 60 minutes.'],
+  ])('refuses %s just outside its limit: %s', (key, raw, message) => {
+    expect(parseSetting(raw, field(key))).toEqual({ ok: false, message });
+  });
+
+  it.each(['', '10.5', '-5', '1e2', 'ten', '99999999'])('refuses %j as not a whole number', (raw) => {
+    expect(parseSetting(raw, enter)).toEqual({
+      ok: false,
+      message: 'The wait before the first playlist must be a whole number of seconds, between 3 seconds and 120 seconds.',
+    });
+  });
+
+  const current: SettingsView = { enterDwellSec: 10, leaveDwellSec: 60, overrideMin: 5, ignoredApps: [] };
+
+  it('sends only the fields that changed', () => {
+    expect(settingsChange({ enterDwellSec: '15', leaveDwellSec: '60' }, current)).toEqual({
+      request: { enterDwellSec: 15 },
+      errors: {},
+    });
+    expect(settingsChange({}, current)).toEqual({ request: {}, errors: {} });
+  });
+
+  it('sends nothing when any field is invalid', () => {
+    expect(settingsChange({ enterDwellSec: '15', overrideMin: '0' }, current)).toEqual({
+      request: {},
+      errors: { overrideMin: 'The pause after you change the music yourself must be between 1 minute and 60 minutes.' },
+    });
+  });
+});
+
+describe('account', () => {
+  it('describes each status and offers sign-in only when signed out', () => {
+    expect(accountText({ mode: 'mock', status: 'mock' })).toMatch(/^Mock mode/);
+    expect(accountText({ mode: 'spotify', status: 'signingIn' })).toBe('Signing in… finish in the browser.');
+    expect(canSignIn({ mode: 'spotify', status: 'signedOut' })).toBe(true);
+    expect(canSignIn({ mode: 'spotify', status: 'signedIn' })).toBe(false);
+    expect(canSignIn({ mode: 'spotify', status: 'signingIn' })).toBe(false);
+    expect(canSignIn({ mode: 'mock', status: 'mock' })).toBe(false);
   });
 });

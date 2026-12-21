@@ -9,3 +9,8 @@ export function errorFor(ui: Ui, scope: Scope): HTMLElement | null {
 export function muted(text: string): HTMLElement {
   return h('p', { class: 'muted' }, text);
 }
+
+/** For spreading an optional element into a list of children. */
+export function nonNull<T>(value: T | null): T[] {
+  return value === null ? [] : [value];
+}

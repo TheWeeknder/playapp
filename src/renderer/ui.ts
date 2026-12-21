@@ -1,4 +1,5 @@
 import type { AppChoice, AppState, PlaylistChoiceView } from '../shared/ipc.js';
+import type { SettingKey } from './model.js';
 
 /** Something fetched on demand: shown as a button, "Loading…", the list or an error. */
 export type Loadable<T> =
@@ -8,13 +9,21 @@ export type Loadable<T> =
   | { status: 'failed'; message: string };
 
 /** Where an error from the main process is shown. */
-export type Scope = 'create' | 'profile' | 'apps' | 'playlist';
+export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account';
 
-export type Drafts = { newName: string; rename: string | null; appName: string; playlist: string; playlistQuery: string };
+export type Drafts = {
+  newName: string;
+  rename: string | null;
+  appName: string;
+  playlist: string;
+  playlistQuery: string;
+  ignoreName: string;
+};
 
 /** The window's state: the app state pushed by the main process, plus what's on screen. */
 export type Ui = {
   app: AppState;
+  tab: 'profiles' | 'settings';
   selectedId: number | null;
   error: { scope: Scope; message: string } | null;
   drafts: Drafts;
@@ -22,9 +31,15 @@ export type Ui = {
   recent: Loadable<AppChoice[]>;
   running: Loadable<AppChoice[]>;
   playlists: Loadable<PlaylistChoiceView[]>;
+  /** The open profile's last test playback: the tray-style status, e.g. "Playing". */
+  test: Loadable<string>;
+  /** Typed timings, until saved; a missing key shows the current value. */
+  settingDrafts: Partial<Record<SettingKey, string>>;
+  settingErrors: Partial<Record<SettingKey, string>>;
 };
 
 export type Actions = {
+  showTab(tab: Ui['tab']): void;
   open(profileId: number | null): void;
   /** Keeps what's typed; re-renders only when asked (e.g. a live filter). */
   draft(key: keyof Drafts, value: string, rerender?: boolean): void;
@@ -38,4 +53,11 @@ export type Actions = {
   loadPlaylists(): void;
   /** Without arguments: the pasted link or URI. */
   setPlaylist(choice?: PlaylistChoiceView): void;
+  testPlayback(): void;
+  draftSetting(key: SettingKey, value: string): void;
+  saveSettings(): void;
+  /** Without a name: the typed one. */
+  ignoreApp(processName?: string): void;
+  unignoreApp(processName: string): void;
+  signIn(): void;
 };

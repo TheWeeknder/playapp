@@ -2,7 +2,8 @@
  * The settings window's view logic, as pure functions with no DOM, so Vitest can test them.
  * The main process checks everything again: these only decide what to show.
  */
-import type { AppChoice, PlaylistChoiceView, ProfileView } from '../shared/ipc.js';
+import type { AccountView, AppChoice, PlaylistChoiceView, ProfileView, Request, SettingsView } from '../shared/ipc.js';
+import { SETTINGS_BOUNDS } from '../shared/limits.js';
 
 const key = (processName: string) => processName.toLowerCase();
 
@@ -108,4 +109,98 @@ export function renameTo(draft: string, current: string): string | null {
 /** The open profile after the state changed: null (back to the list) if it was deleted. */
 export function selectedAfterChange(profiles: readonly ProfileView[], selectedId: number | null): number | null {
   return selectedId !== null && profiles.some((p) => p.id === selectedId) ? selectedId : null;
+}
+
+export type SettingKey = 'enterDwellSec' | 'leaveDwellSec' | 'overrideMin';
+
+export type SettingField = {
+  key: SettingKey;
+  label: string;
+  /** The subject of the error message, as the main process words it. */
+  name: string;
+  help: string;
+  unit: 'second' | 'minute';
+  min: number;
+  max: number;
+};
+
+const inUnits = (bounds: { min: number; max: number }, unitMs: number) => ({
+  min: bounds.min / unitMs,
+  max: bounds.max / unitMs,
+});
+
+/** The three timings, with bounds in the window's units (D30). */
+export const SETTING_FIELDS: readonly SettingField[] = [
+  {
+    key: 'enterDwellSec',
+    label: 'Wait before the first playlist',
+    name: 'The wait before the first playlist',
+    help: 'How long you stay in a linked app before its playlist starts, when nothing from playapp is playing.',
+    unit: 'second',
+    ...inUnits(SETTINGS_BOUNDS.enterDwellMs, 1000),
+  },
+  {
+    key: 'leaveDwellSec',
+    label: 'Wait before switching playlists',
+    name: 'The wait before switching playlists',
+    help: 'How long you stay in an app of another profile before its playlist replaces the current one.',
+    unit: 'second',
+    ...inUnits(SETTINGS_BOUNDS.leaveDwellMs, 1000),
+  },
+  {
+    key: 'overrideMin',
+    label: 'Pause after you change the music yourself',
+    name: 'The pause after you change the music yourself',
+    help: 'How long playapp leaves the music alone after you pick something else in Spotify.',
+    unit: 'minute',
+    ...inUnits(SETTINGS_BOUNDS.manualOverrideMs, 60_000),
+  },
+];
+
+/** A typed timing as a whole number within its bounds, or the reason it isn't one. */
+export function parseSetting(raw: string, field: SettingField): { ok: true; value: number } | { ok: false; message: string } {
+  const text = raw.trim();
+  const range = `between ${plural(field.min, field.unit)} and ${plural(field.max, field.unit)}`;
+  if (!/^\d{1,7}$/.test(text)) return { ok: false, message: `${field.name} must be a whole number of ${field.unit}s, ${range}.` };
+  const value = Number(text);
+  if (value < field.min || value > field.max) return { ok: false, message: `${field.name} must be ${range}.` };
+  return { ok: true, value };
+}
+
+/**
+ * The settings:update request for what was typed: only the fields that changed. Any invalid
+ * field means nothing is sent, and its message is returned instead.
+ */
+export function settingsChange(
+  drafts: Partial<Record<SettingKey, string>>,
+  current: SettingsView,
+): { request: Request<'settings:update'>; errors: Partial<Record<SettingKey, string>> } {
+  const request: Request<'settings:update'> = {};
+  const errors: Partial<Record<SettingKey, string>> = {};
+  for (const field of SETTING_FIELDS) {
+    const raw = drafts[field.key];
+    if (raw === undefined) continue;
+    const parsed = parseSetting(raw, field);
+    if (!parsed.ok) errors[field.key] = parsed.message;
+    else if (parsed.value !== current[field.key]) request[field.key] = parsed.value;
+  }
+  return Object.keys(errors).length > 0 ? { request: {}, errors } : { request, errors };
+}
+
+export function accountText(account: AccountView): string {
+  switch (account.status) {
+    case 'mock':
+      return 'Mock mode: there is no Spotify Client ID in .env, so playback is simulated.';
+    case 'signedOut':
+      return 'Signed out of Spotify.';
+    case 'signingIn':
+      return 'Signing in… finish in the browser.';
+    case 'signedIn':
+      return 'Signed in to Spotify.';
+  }
+}
+
+/** Sign-in is offered only when signed out. */
+export function canSignIn(account: AccountView): boolean {
+  return account.status === 'signedOut';
 }

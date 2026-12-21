@@ -35,7 +35,10 @@ export function patch(root: HTMLElement, ...nodes: Child[]): void {
   if (key === undefined) return;
   const next = root.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
   next?.focus();
-  if (next instanceof HTMLInputElement && selection !== null) next.setSelectionRange(selection.start, selection.end);
+  // Number inputs have no selection (null), and setSelectionRange throws on them.
+  if (next instanceof HTMLInputElement && selection !== null && selection.start !== null) {
+    next.setSelectionRange(selection.start, selection.end);
+  }
 }
 
 export function inputValue(event: Event): string {

@@ -1,0 +1,109 @@
+import { PROCESS_NAME_MAX } from '../../shared/limits.js';
+import { h, inputValue, submit } from '../dom.js';
+import { accountText, canSignIn, SETTING_FIELDS } from '../model.js';
+import type { Actions, Ui } from '../ui.js';
+import { errorFor, muted, nonNull } from './common.js';
+
+/** Timings, the ignore list and the Spotify account. */
+export function settingsPage(ui: Ui, act: Actions): HTMLElement {
+  return h('section', {}, timings(ui, act), ignoreList(ui, act), account(ui, act));
+}
+
+function timings(ui: Ui, act: Actions): HTMLElement[] {
+  const current = ui.app.settings;
+  return [
+    h('h2', {}, 'Timings'),
+    h(
+      'form',
+      { onsubmit: submit(() => act.saveSettings()) },
+      SETTING_FIELDS.map((field) =>
+        h(
+          'div',
+          { class: 'field' },
+          h(
+            'label',
+            {},
+            h('span', {}, field.label),
+            h('input', {
+              type: 'number',
+              'data-key': `setting-${field.key}`,
+              min: field.min,
+              max: field.max,
+              step: 1,
+              value: ui.settingDrafts[field.key] ?? String(current[field.key]),
+              oninput: (e) => act.draftSetting(field.key, inputValue(e)),
+            }),
+            h('span', { class: 'muted' }, `${field.unit}s (${field.min}–${field.max})`),
+          ),
+          h('p', { class: 'muted' }, field.help),
+          ui.settingErrors[field.key] === undefined
+            ? null
+            : h('p', { class: 'error', role: 'alert' }, ui.settingErrors[field.key]),
+        ),
+      ),
+      h('button', { type: 'submit' }, 'Save timings'),
+    ),
+    ...nonNull(errorFor(ui, 'settings')),
+  ];
+}
+
+function ignoreList(ui: Ui, act: Actions): HTMLElement[] {
+  const { ignoredApps } = ui.app.settings;
+  const { builtIn, explorerOverlays, ownProcess } = ui.app.neutral;
+  return [
+    h('h2', {}, 'Ignore list'),
+    muted('Focusing an ignored app never changes the music, and it never cancels a wait.'),
+    ignoredApps.length === 0
+      ? muted('Your ignore list is empty.')
+      : h(
+          'ul',
+          { class: 'list' },
+          ignoredApps.map((app) =>
+            h(
+              'li',
+              {},
+              h('span', {}, app),
+              h('button', { type: 'button', 'aria-label': `Stop ignoring ${app}`, onclick: () => act.unignoreApp(app) }, 'Remove'),
+            ),
+          ),
+        ),
+    h(
+      'form',
+      { class: 'row', onsubmit: submit(() => act.ignoreApp()) },
+      h('input', {
+        type: 'text',
+        'data-key': 'ignore-name',
+        'aria-label': 'Program file name to ignore',
+        placeholder: 'Program file, such as Discord.exe',
+        maxlength: PROCESS_NAME_MAX,
+        value: ui.drafts.ignoreName,
+        oninput: (e) => act.draft('ignoreName', inputValue(e)),
+      }),
+      h('button', { type: 'submit' }, 'Ignore'),
+    ),
+    ...nonNull(errorFor(ui, 'ignored')),
+    h('h3', {}, 'Always ignored'),
+    muted('Windows shell windows and playapp itself. These are built in and can’t be changed.'),
+    h(
+      'ul',
+      { class: 'list' },
+      builtIn.map((app) => h('li', {}, h('span', {}, app))),
+      h('li', {}, h('span', {}, `explorer.exe, only these windows: ${explorerOverlays.join(', ')}`)),
+      h('li', {}, h('span', {}, `${ownProcess} (playapp itself)`)),
+    ),
+  ];
+}
+
+function account(ui: Ui, act: Actions): HTMLElement[] {
+  const view = ui.app.account;
+  return [
+    h('h2', {}, 'Spotify account'),
+    h(
+      'div',
+      { class: 'row' },
+      h('span', {}, accountText(view)),
+      canSignIn(view) ? h('button', { type: 'button', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
+    ),
+    ...nonNull(errorFor(ui, 'account')),
+  ];
+}

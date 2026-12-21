@@ -1,43 +1,77 @@
 import type { AppState, Channel, Request, Response, Result } from '../shared/ipc.js';
 import { h, patch } from './dom.js';
-import { renameTo, selectedAfterChange } from './model.js';
+import { renameTo, selectedAfterChange, settingsChange } from './model.js';
 import type { Actions, Drafts, Loadable, Scope, Ui } from './ui.js';
 import { profileEditor } from './views/profile-editor.js';
 import { profileList } from './views/profiles.js';
+import { settingsPage } from './views/settings.js';
 
 const root = document.getElementById('app');
 if (root === null) throw new Error('settings.html has no #app element');
 const main: HTMLElement = root;
 
-const ACCOUNT_TEXT: Record<AppState['account']['status'], string> = {
-  mock: 'Mock mode: no Spotify Client ID in .env.',
-  signedOut: 'Signed out of Spotify.',
-  signingIn: 'Signing in… finish in the browser.',
-  signedIn: 'Signed in to Spotify.',
-};
-
-const emptyDrafts = (): Drafts => ({ newName: '', rename: null, appName: '', playlist: '', playlistQuery: '' });
+const emptyDrafts = (): Drafts => ({
+  newName: '',
+  rename: null,
+  appName: '',
+  playlist: '',
+  playlistQuery: '',
+  ignoreName: '',
+});
 
 let ui: Ui | null = null;
 
 function render(): void {
   if (ui === null) return;
-  const { app } = ui;
-  const selected = app.profiles.find((p) => p.id === ui?.selectedId);
+  const state = ui;
+  const { app } = state;
+  const selected = app.profiles.find((p) => p.id === state.selectedId);
+  const tab = (name: Ui['tab'], label: string) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: state.tab === name ? 'tab active' : 'tab',
+        'aria-pressed': String(state.tab === name),
+        onclick: () => actions.showTab(name),
+      },
+      label,
+    );
   patch(
     main,
-    h('header', {}, h('h1', {}, 'playapp'), h('p', { class: 'muted' }, app.trayStatus)),
+    h(
+      'header',
+      {},
+      h('h1', {}, 'playapp'),
+      h('p', { class: 'muted' }, app.trayStatus),
+      h('nav', { class: 'tabs' }, tab('profiles', 'Profiles'), tab('settings', 'Settings')),
+    ),
     app.importNotice === null ? null : h('p', { class: 'notice' }, `Import failed: ${app.importNotice}`),
-    selected === undefined ? profileList(ui, actions) : profileEditor(ui, selected, actions),
-    h('h2', {}, 'Account'),
-    h('p', {}, ACCOUNT_TEXT[app.account.status]),
+    state.tab === 'settings'
+      ? settingsPage(state, actions)
+      : selected === undefined
+        ? profileList(state, actions)
+        : profileEditor(state, selected, actions),
   );
 }
 
 function receive(app: AppState): void {
   if (ui === null) {
     const idle = { status: 'idle' } as const;
-    ui = { app, selectedId: null, error: null, drafts: emptyDrafts(), confirmDelete: false, recent: idle, running: idle, playlists: idle };
+    ui = {
+      app,
+      tab: 'profiles',
+      selectedId: null,
+      error: null,
+      drafts: emptyDrafts(),
+      confirmDelete: false,
+      recent: idle,
+      running: idle,
+      playlists: idle,
+      test: idle,
+      settingDrafts: {},
+      settingErrors: {},
+    };
   } else {
     ui.app = app;
     const selectedId = selectedAfterChange(app.profiles, ui.selectedId);
@@ -52,6 +86,7 @@ function resetEditor(state: Ui, selectedId: number | null): void {
   state.confirmDelete = false;
   state.error = null;
   state.running = { status: 'idle' };
+  state.test = { status: 'idle' };
 }
 
 /** Never rejects: a broken IPC call becomes an error the user can read. */
@@ -87,6 +122,12 @@ async function load<T>(fetch: () => Promise<Result<T>>, store: (value: Loadable<
 const selectedId = (): number | null => ui?.selectedId ?? null;
 
 const actions: Actions = {
+  showTab(tab) {
+    if (ui === null) return;
+    ui.tab = tab;
+    ui.error = null;
+    render();
+  },
   open(profileId) {
     if (ui === null) return;
     resetEditor(ui, profileId);
@@ -170,8 +211,55 @@ const actions: Actions = {
         : { profileId, playlist: choice.uri, name: choice.name };
     if ((await change('playlist', 'profiles:set-playlist', request)).ok && ui) {
       if (choice === undefined) ui.drafts.playlist = '';
+      ui.test = { status: 'idle' }; // the last test was of the old playlist
       render();
     }
+  },
+  testPlayback() {
+    const profileId = selectedId();
+    if (profileId === null) return;
+    void load(
+      async () => {
+        const result = await invoke('playback:test', { profileId });
+        return result.ok ? { ok: true as const, value: result.value.status } : result;
+      },
+      (value) => {
+        if (ui && ui.selectedId === profileId) ui.test = value;
+      },
+    );
+  },
+  draftSetting(key, value) {
+    if (ui === null) return;
+    ui.settingDrafts[key] = value;
+  },
+  async saveSettings() {
+    if (ui === null) return;
+    const { request, errors } = settingsChange(ui.settingDrafts, ui.app.settings);
+    ui.settingErrors = errors;
+    if (Object.keys(request).length === 0) {
+      if (Object.keys(errors).length === 0) ui.settingDrafts = {};
+      render();
+      return;
+    }
+    if ((await change('settings', 'settings:update', request)).ok && ui) {
+      ui.settingDrafts = {};
+      render();
+    }
+  },
+  async ignoreApp(processName) {
+    if (ui === null) return;
+    const typed = processName === undefined;
+    const name = (processName ?? ui.drafts.ignoreName).trim();
+    if ((await change('ignored', 'ignored:add', { processName: name })).ok && ui) {
+      if (typed) ui.drafts.ignoreName = '';
+      render();
+    }
+  },
+  async unignoreApp(processName) {
+    await change('ignored', 'ignored:remove', { processName });
+  },
+  async signIn() {
+    await change('account', 'account:sign-in', undefined);
   },
 };
 

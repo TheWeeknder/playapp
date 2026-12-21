@@ -3,7 +3,7 @@ import { PLAYLIST_INPUT_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../sh
 import { h, inputValue, submit } from '../dom.js';
 import { appCandidates, candidateNote, filterPlaylists, inactiveReason, playlistLabel, trackCountText } from '../model.js';
 import type { Actions, Loadable, Ui } from '../ui.js';
-import { errorFor, muted } from './common.js';
+import { errorFor, muted, nonNull } from './common.js';
 
 /** One profile: its name, apps and playlist. */
 export function profileEditor(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
@@ -114,7 +114,17 @@ function playlistSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElemen
     h('h3', {}, 'Playlist'),
     profile.playlist === null
       ? muted('No playlist yet.')
-      : h('p', {}, 'Current: ', h('strong', {}, playlistLabel(profile.playlist))),
+      : h(
+          'div',
+          { class: 'row' },
+          h('span', {}, 'Current: ', h('strong', {}, playlistLabel(profile.playlist))),
+          h(
+            'button',
+            { type: 'button', disabled: ui.test.status === 'loading', onclick: () => act.testPlayback() },
+            'Test playback',
+          ),
+          testResult(ui),
+        ),
     h(
       'form',
       { class: 'row', onsubmit: submit(() => act.setPlaylist()) },
@@ -132,6 +142,13 @@ function playlistSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElemen
     ...nonNull(errorFor(ui, 'playlist')),
     playlistPicker(ui, profile, act),
   ];
+}
+
+function testResult(ui: Ui): HTMLElement | null {
+  if (ui.test.status === 'loading') return h('span', { class: 'muted' }, 'Starting…');
+  if (ui.test.status === 'ready') return h('span', { role: 'status' }, `Test: ${ui.test.value}`);
+  if (ui.test.status === 'failed') return h('span', { class: 'error', role: 'alert' }, ui.test.message);
+  return null;
 }
 
 function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
@@ -183,8 +200,4 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
           ),
         ),
   );
-}
-
-function nonNull<T>(value: T | null): T[] {
-  return value === null ? [] : [value];
 }
