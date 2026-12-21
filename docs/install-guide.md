@@ -1,0 +1,70 @@
+# Installing playapp
+
+playapp plays a Spotify playlist that matches what you're doing. You link apps to a playlist ("profiles"). When you switch to one of those apps, its playlist starts by itself.
+
+## 1. What you need
+
+- A Windows 10 or 11 PC.
+- **Spotify Premium.** Without it playapp can sign in but can't start music.
+- The **Spotify desktop app**, installed and signed in.
+
+## 2. Ask to be added (before you install)
+
+playapp's Spotify connection only lets in people who have been added by hand. Send the person who gave you playapp:
+
+- your **full name**;
+- the **email address of your Spotify account**. It must be exactly the one Spotify has (check it at spotify.com → Account).
+
+Wait until they tell you you've been added. Until then, signing in shows "This Spotify account isn't allowed to use playapp yet".
+
+## 3. Install
+
+1. Run **`playapp Setup 0.4.0.exe`**.
+2. Windows may say **"Windows protected your PC"**, because the installer isn't signed. Click **More info**, then **Run anyway**.
+3. It installs straight away for your Windows account only, with no admin rights needed. It adds a desktop and Start menu shortcut, then starts playapp.
+
+## 4. First use
+
+1. playapp lives in the **taskbar tray**, as a small dot near the clock. If you don't see it, click the **^** (Show hidden icons) button. Right-click the dot for its menu.
+2. The first time, the settings window opens by itself with **four steps**:
+   1. **Sign in to Spotify:** open the **Settings** tab and click **Sign in to Spotify**. Your browser opens, so approve playapp there, then come back.
+   2. **Create a profile:** type a name, such as "Focus", and click **Create profile**.
+   3. **Add an app to it:** open the profile and add the app you use for that activity.
+      - **Recently focused** lists apps you've just used.
+      - **Show running apps** lists everything open.
+      - You can also type the program file name, such as `WINWORD.EXE`.
+   4. **Pick a playlist for it:** click **Choose from my playlists**, or paste a Spotify playlist link.
+
+   Each step gets a ✓ when it's done. When all four have one, the box goes away.
+
+3. Keep the Spotify app open. Now switch to the app you added, and its playlist starts after about 10 seconds.
+
+## 5. Everyday use
+
+- **Switching between profiles:** if one profile's music is already playing, playapp waits about a minute before switching, so quick glances at other apps don't change the music. You can change both waits in **Settings**.
+- **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu.
+- **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the top of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
+- **Start with Windows:** in **Settings**, tick **Start playapp when I sign in to Windows**.
+- **Signing out:** **Settings → Sign out**.
+
+## 6. If something goes wrong
+
+The tray menu's first line shows what playapp is doing.
+
+| You see | What to do |
+|---|---|
+| "isn't allowed to use playapp yet" or "Account not allowlisted" | You haven't been added yet, or the email doesn't match your Spotify account exactly. Ask the person who gave you playapp. |
+| "Spotify not open" or "Open the Spotify app on this PC" | Start the Spotify desktop app on this PC, then try again. |
+| "Premium required" | Playback needs Spotify Premium. |
+| "Signed out" | Sign in again in **Settings**. Spotify asks for this about every 6 months. |
+| The music doesn't change | Check the app is in a profile and the profile isn't marked "inactive". Also check that **Keep current music** isn't on. |
+
+If you need help, the details are in `%APPDATA%\playapp\playapp.log`. It names the apps you switch to, but never window titles or your Spotify sign-in.
+
+## 7. Updating
+
+Run the new `playapp Setup <version>.exe`. Your profiles and sign-in are kept.
+
+## 8. Uninstalling
+
+Go to **Windows Settings → Apps → Installed apps → playapp → Uninstall**. Your profiles and sign-in stay in `%APPDATA%\playapp` in case you reinstall. Delete that folder to remove them too. To also remove playapp's access from your Spotify account, sign in at spotify.com and remove playapp from the apps listed in your account settings.

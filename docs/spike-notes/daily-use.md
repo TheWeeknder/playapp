@@ -83,5 +83,5 @@ A build check confirmed that every import in `dist/renderer` resolves to a URL t
 
 ## Open questions
 
-- **An installer:** the app is still an unpacked folder (`electron-builder --dir`). A real installer would give a fixed install path for the startup entry.
+- ~~An installer: the app is still an unpacked folder (`electron-builder --dir`). A real installer would give a fixed install path for the startup entry.~~ **Answered by D37** ([sharing notes](sharing.md)): `npm run dist` builds a per-user installer.
 - **Tray "Sign in to Spotify"** is always shown, even when signed in. The window shows the right buttons.
