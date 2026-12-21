@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { release } from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, protocol, session } from 'electron';
+import { BrowserWindow, nativeTheme, protocol, session } from 'electron';
 import { STATE_CHANGED, type AppState } from '../../shared/ipc.js';
 import { APP_SCHEME, CSP, resolveAppUrl, SETTINGS_URL } from './protocol.js';
 
@@ -33,6 +34,13 @@ export function serveAppProtocol(distDir: string): void {
   session.defaultSession.setPermissionCheckHandler(() => false);
 }
 
+/**
+ * The page is see-through (D38): Windows 11 22H2 (build 22621) and later show Mica behind it;
+ * older versions get a plain colour that matches light or dark mode.
+ */
+const MICA = Number(release().split('.')[2] ?? 0) >= 22621;
+const plainBackground = (): string => (nativeTheme.shouldUseDarkColors ? '#202020' : '#f3f3f3');
+
 /** The one settings window: opened from the tray, focused again if it's already open. */
 export class SettingsWindow {
   private window: BrowserWindow | null = null;
@@ -60,6 +68,7 @@ export class SettingsWindow {
       show: false,
       title: 'playapp settings',
       autoHideMenuBar: true,
+      ...(MICA ? { backgroundMaterial: 'mica' as const, backgroundColor: '#00000000' } : { backgroundColor: plainBackground() }),
       webPreferences: {
         preload: path.join(this.distDir, 'preload', 'preload.cjs'),
         contextIsolation: true,
@@ -76,7 +85,10 @@ export class SettingsWindow {
     win.webContents.on('will-navigate', (event) => event.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.once('ready-to-show', () => win.show());
+    const onTheme = () => win.setBackgroundColor(plainBackground());
+    if (!MICA) nativeTheme.on('updated', onTheme);
     win.on('closed', () => {
+      nativeTheme.off('updated', onTheme);
       this.window = null;
     });
     win.loadURL(SETTINGS_URL).catch((error: unknown) => {

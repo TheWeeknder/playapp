@@ -19,7 +19,8 @@
   font-size: 14px;
   line-height: 20px;
   color: var(--text);
-  background: var(--bg);
+  /* See-through: the window shows Mica, or a plain --bg colour on older Windows (D38). */
+  background: transparent;
 }
 
 @media (prefers-color-scheme: dark) {
