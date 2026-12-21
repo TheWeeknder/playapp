@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { release } from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, nativeTheme, protocol, session } from 'electron';
+import { app, BrowserWindow, nativeTheme, protocol, session } from 'electron';
 import { STATE_CHANGED, type AppState } from '../../shared/ipc.js';
 import { APP_SCHEME, CSP, resolveAppUrl, SETTINGS_URL } from './protocol.js';
 
@@ -67,6 +67,8 @@ export class SettingsWindow {
       minHeight: 480,
       show: false,
       title: 'playapp settings',
+      // The packaged exe already carries it; this covers `npm start` (D40).
+      icon: path.join(app.getAppPath(), 'assets', 'icon.ico'),
       autoHideMenuBar: true,
       ...(MICA ? { backgroundMaterial: 'mica' as const, backgroundColor: '#00000000' } : { backgroundColor: plainBackground() }),
       webPreferences: {

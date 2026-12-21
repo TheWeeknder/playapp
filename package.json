@@ -46,7 +46,8 @@
       "output": "out"
     },
     "win": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "assets/icon.ico"
     },
     "nsis": {
       "oneClick": true,
