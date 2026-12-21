@@ -34,6 +34,7 @@
 | D28 | One-time import of `skeleton.config.json` into the database. The file is kept; a failed import is shown in the window and retried at the next start. | Built |
 | D29 | Profile ids are database integers that are never reused. Logs name profiles by id, never by name. | Built |
 | D30 | Settings bounds: enter dwell 3–120 s, leave dwell 5–600 s, manual-override pause 1–60 min. Checked in the window, the main process and the schema. | Built |
+| D31 | "Keep current music": the user can stop playapp switching, for 30 minutes, 1 hour, 2 hours or until turned off, from the tray or the window. While it's on nothing is sent to Spotify and no wait starts. When it ends (timer or "Let playapp switch again", which Resume also does) the focused app starts the normal wait, and the next play skips the manual-override check. In memory only: a restart starts with switching on. | Built |
 
 ## 5. Neutral windows
 

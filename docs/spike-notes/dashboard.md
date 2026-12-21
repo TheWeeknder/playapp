@@ -98,6 +98,35 @@ A build check confirmed that every import in `dist/renderer` resolves to a URL t
 | `npm run package`: window opens, `node:sqlite` works | Not run yet |
 | `explorer.exe` linked: taskbar and desktop clicks stay neutral | Not run yet |
 
+## Added after the milestone: Keep current music (D31)
+
+Asked for by a user who wants to read or research without the music changing.
+
+- **Core:** inputs `hold` (a duration, or `null` for until released) and `release`; `State.hold`.
+  - While held, no wait starts and nothing plays.
+  - The hold end is a deadline like the pause end.
+  - At the end, or on release, the focused app is looked at again.
+  - The property test adds random holds and checks that nothing plays while one covers the input time.
+- **Main process:**
+  - `Switcher.hold/release`, and `onHoldChanged` (which also fires when the timer runs out).
+  - `PlayController.allowSwitching()`, so music picked by hand during a hold isn't treated as an override.
+  - Resume and "Let playapp switch again" end both the hold and the override pause.
+- **Tray:** a "Keep current music" submenu with 30 minutes, 1 hour, 2 hours and "Until I turn it off". While it's on, the menu shows its status and "Let playapp switch again".
+- **Window:** the same choices in the header on every tab.
+- **IPC:** `hold:start` (presets or `null` only) and `hold:stop`.
+- **Logs:** `hold: on (60 min)` and `hold: off (by you)` / `hold: off (timer)`.
+- **Tests:** 365 pass (`5c74655`: core, Switcher and PlayController; `765ec63`: words, validators and handlers).
+
+**Manual:**
+
+| Check | Result |
+|---|---|
+| "Until I turn it off", then another profile's app for over 60 s: no switch; tray and window show it | Not run yet |
+| "Let playapp switch again" (tray and window): the wait starts, then that profile plays | Not run yet |
+| "30 minutes": the end time shown is right, and it ends on its own | Not run yet |
+| Music changed by hand during a hold, then released: it switches, with no "Paused by you" | Not run yet |
+| Restart while held: switching is on again | Not run yet |
+
 ## Problems found
 
 - **PowerShell 5.1 breaks `git commit -m` messages that contain double quotes:** the commit failed with `error: pathspec '…' did not match`. Commits are made with `git commit -F <file>` instead.
