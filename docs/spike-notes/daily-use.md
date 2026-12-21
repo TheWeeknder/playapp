@@ -65,14 +65,14 @@ Date: 2026-12-21. Windows 11, Electron 45.8.2. No new dependencies: everything u
 
 A build check confirmed that every import in `dist/renderer` resolves to a URL the protocol serves.
 
-**Manual:**
+**Manual (2026-12-21):**
 
 | Check | Result |
 |---|---|
-| Second copy: `npm start` twice; the second quits and the first opens its settings window | Not run yet |
-| Sign out: the status says signed out, `spotify-tokens.bin` is gone, music keeps playing, the next switch says signed out; signing in again works | Not run yet |
-| Start with Windows: disabled in `npm start`; in the packaged app, on → sign out of Windows and back in → playapp is in the tray; off → it doesn't start | Not run yet |
-| First run: packaged app with an empty folder (`playapp.exe --user-data-dir=<empty folder>`, mock mode since there's no `.env`): the window opens with the 4 steps, ticks appear, the box goes when a profile is active | Not run yet |
+| Second copy: `npm start` twice; the second quits and the first opens its settings window | **Passed** |
+| Sign out: the status says signed out, `spotify-tokens.bin` is gone, music keeps playing, the next switch says signed out; signing in again works | **Passed** |
+| Start with Windows: disabled in `npm start`; in the packaged app, on → sign out of Windows and back in → playapp is in the tray; off → it doesn't start | **Passed** |
+| First run: packaged app with an empty folder (`playapp.exe --user-data-dir=<empty folder>`, mock mode since there's no `.env`): the window opens with the 4 steps, ticks appear, the box goes when a profile is active | **Passed** |
 
 ## Caveats
 
