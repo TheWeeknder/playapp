@@ -2,7 +2,7 @@
 
 A Windows desktop app that detects which app is focused and automatically plays the Spotify playlist linked to it.
 
-Status: dashboard milestone done (settings window, SQLite storage, Keep current music). Windows only.
+Status: daily-use milestone done (one copy, sign out, start with Windows, first-run steps); a Windows installer for sharing. Windows only.
 
 ## Before you start
 
@@ -21,6 +21,7 @@ Copy `.env.example` to `.env` and set `SPOTIFY_CLIENT_ID` to your Spotify app's 
 - `npm start`: build and run the app.
 - `npm run build`: compile main, preload and renderer into `dist/`.
 - `npm run package`: build an unpacked app in `out/` with electron-builder.
+- `npm run dist`: build the Windows installer (`out/playapp Setup <version>.exe`), with the Client ID from `.env` built in.
 - `npm run typecheck`: type-check both tsconfigs (main and renderer) with `tsc` (no output files).
 - `npm run lint`: lint with ESLint.
 - `npm test`: run the tests in `tests/` once with Vitest.

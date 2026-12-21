@@ -1,6 +1,6 @@
 {
   "name": "playapp",
-  "version": "0.0.1",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "main": "dist/main/index.js",
@@ -11,6 +11,7 @@
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.renderer.json && node scripts/copy-renderer.mjs",
     "start": "npm run build && electron .",
     "package": "npm run build && electron-builder --dir",
+    "dist": "npm run build && node scripts/write-client-id.mjs && electron-builder --win nsis",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.renderer.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run --dir tests",
@@ -31,7 +32,7 @@
     "@paymoapp/active-window": "^2.2.0"
   },
   "build": {
-    "appId": "dev.playapp.skeleton",
+    "appId": "dev.playapp.app",
     "productName": "playapp",
     "files": [
       "dist/**/*",
@@ -46,6 +47,10 @@
     },
     "win": {
       "target": "dir"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
     }
   }
 }
