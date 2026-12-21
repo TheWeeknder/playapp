@@ -1,5 +1,5 @@
 import type { HoldView } from '../shared/hold.js';
-import type { AccountView, AppState, ProfileView, SettingsView } from '../shared/ipc.js';
+import type { AccountView, AppState, ProfileView, SettingsView, StartupView } from '../shared/ipc.js';
 import { NEUTRAL_APPS, NEUTRAL_EXPLORER_TITLES } from './core/neutral-apps.js';
 import type { ProfileSummary } from './data/profile-service.js';
 import type { SettingsRecord } from './data/repositories.js';
@@ -51,6 +51,7 @@ export function buildAppState(input: {
   account: AccountView;
   trayStatus: string;
   hold: HoldView;
+  startup: StartupView;
   importNotice: string | null;
   ownProcess: string;
 }): AppState {
@@ -65,6 +66,7 @@ export function buildAppState(input: {
     account: input.account,
     trayStatus: input.trayStatus,
     hold: input.hold,
+    startup: input.startup,
     importNotice: input.importNotice,
   };
 }

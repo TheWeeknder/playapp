@@ -9,6 +9,7 @@ import { Db } from '../../src/main/db/database.js';
 import { createHandlers, type HandlerDeps, type Handlers } from '../../src/main/ipc/handlers.js';
 import { isTrustedSender, VALIDATORS } from '../../src/main/ipc/validate.js';
 import type { PlaylistSource, PlayResult } from '../../src/main/music/music-provider.js';
+import { ValidationError } from '../../src/main/data/validation.js';
 import { CHANNELS } from '../../src/shared/ipc.js';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
@@ -25,6 +26,7 @@ let signedIn: boolean;
 let signingIn: boolean;
 let mock: boolean;
 let signOuts: number;
+let startupOn: boolean | 'unavailable';
 let testResult: PlayResult;
 let holds: (number | null | 'stop')[];
 
@@ -43,6 +45,7 @@ beforeEach(() => {
   signingIn = false;
   mock = false;
   signOuts = 0;
+  startupOn = false;
   playlistResult = { ok: true, playlists: [{ uri: URI, name: 'Deep work', trackCount: 3 }] };
   testResult = { outcome: 'ok' };
   holds = [];
@@ -66,6 +69,7 @@ beforeEach(() => {
         account: account(),
         trayStatus: 'Idle',
         hold: { on: false },
+        startup: { available: true, on: startupOn === true },
         importNotice: null,
         ownProcess: 'electron.exe',
       }),
@@ -90,6 +94,11 @@ beforeEach(() => {
     holdStop: () => {
       holds.push('stop');
       return { on: false };
+    },
+    setStartup: (on) => {
+      if (startupOn === 'unavailable') throw new ValidationError('unavailable', 'Only in the packaged app.');
+      startupOn = on;
+      return { available: true, on };
     },
     ownProcess: 'electron.exe',
     changed: () => changes++,
@@ -258,6 +267,7 @@ describe('handlers', () => {
       'ignored:remove': { processName: 'Discord.exe' },
       'playback:test': { profileId: p.id },
       'hold:start': { minutes: 60 },
+      'startup:set': { on: true },
       'profiles:delete': { profileId: p.id },
     };
     const responses: unknown[] = [];
@@ -316,5 +326,31 @@ describe('sign out over IPC (D33)', () => {
     const result = await handlers['account:sign-out'](undefined);
     expect(result).toMatchObject({ ok: false, error: { code: 'unavailable' } });
     expect(signOuts).toBe(0);
+  });
+});
+
+describe('start with Windows over IPC (D34)', () => {
+  it('accepts only { on: true | false }', () => {
+    expect(VALIDATORS['startup:set']({ on: true })).toEqual({ on: true });
+    expect(VALIDATORS['startup:set']({ on: false })).toEqual({ on: false });
+    for (const on of ['true', 1, null, undefined]) expect(() => VALIDATORS['startup:set']({ on })).toThrow(/"on"/);
+    expect(() => VALIDATORS['startup:set']({ on: true, path: 'x.exe' })).toThrow(/unknown field/);
+    expect(() => VALIDATORS['startup:set'](undefined)).toThrow(/expected an object/);
+  });
+
+  it('turns it on and off, and the state shows it', async () => {
+    expect(await value(handlers['startup:set']({ on: true }))).toEqual({ available: true, on: true });
+    expect((await value(handlers['state:get'](undefined))).startup).toEqual({ available: true, on: true });
+    expect(await value(handlers['startup:set']({ on: false }))).toEqual({ available: true, on: false });
+    expect(changes).toBe(2);
+  });
+
+  it('returns unavailable when not packaged', async () => {
+    startupOn = 'unavailable';
+    expect(await handlers['startup:set']({ on: true })).toEqual({
+      ok: false,
+      error: { code: 'unavailable', message: 'Only in the packaged app.' },
+    });
+    expect(changes).toBe(0);
   });
 });

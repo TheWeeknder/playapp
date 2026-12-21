@@ -10,7 +10,7 @@ export type Loadable<T> =
   | { status: 'failed'; message: string };
 
 /** Where an error from the main process is shown. */
-export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account' | 'hold';
+export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account' | 'hold' | 'startup';
 
 export type Drafts = {
   newName: string;
@@ -62,6 +62,8 @@ export type Actions = {
   unignoreApp(processName: string): void;
   signIn(): void;
   signOut(): void;
+  /** "Start playapp when I sign in to Windows" (D34). */
+  setStartup(on: boolean): void;
   /** "Keep current music" with a timer, or until turned off (null). */
   startHold(minutes: HoldMinutes): void;
   /** "Let playapp switch again". */

@@ -26,6 +26,7 @@ const CHANNELS = [
   'playback:test',
   'hold:start',
   'hold:stop',
+  'startup:set',
 ] as const satisfies readonly Channel[];
 
 // Compile-time check that the list has every channel.

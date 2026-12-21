@@ -33,6 +33,9 @@ export type AccountView = {
   status: 'mock' | 'signedOut' | 'signingIn' | 'signedIn';
 };
 
+/** "Start playapp when I sign in to Windows" (D34): available only in the packaged app. */
+export type StartupView = { available: boolean; on: boolean };
+
 export type AppState = {
   profiles: ProfileView[];
   settings: SettingsView;
@@ -42,6 +45,7 @@ export type AppState = {
   trayStatus: string;
   /** "Keep current music" (D31). */
   hold: HoldView;
+  startup: StartupView;
   /** Set when the one-time skeleton.config.json import failed: the reason, for the user. */
   importNotice: string | null;
 };
@@ -78,6 +82,7 @@ export interface IpcApi {
   'hold:start': { request: { minutes: HoldMinutes }; response: HoldView };
   /** "Let playapp switch again": ends the hold and the manual-override pause. */
   'hold:stop': { request: undefined; response: HoldView };
+  'startup:set': { request: { on: boolean }; response: StartupView };
 }
 
 export type Channel = keyof IpcApi;
@@ -104,6 +109,7 @@ export const CHANNELS = [
   'playback:test',
   'hold:start',
   'hold:stop',
+  'startup:set',
 ] as const satisfies readonly Channel[];
 
 // Compile-time check that CHANNELS lists every channel of IpcApi.

@@ -61,6 +61,11 @@ export const VALIDATORS: Validators = {
   'account:sign-in': none,
   'account:sign-out': none,
   'hold:stop': none,
+  'startup:set': (input) => {
+    const { on } = object(input, ['on']);
+    if (typeof on !== 'boolean') fail('"on" must be true or false.', 'on');
+    return { on };
+  },
   'hold:start': (input) => {
     const { minutes } = object(input, ['minutes']);
     if (minutes === null) return { minutes };

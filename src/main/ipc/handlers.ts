@@ -1,5 +1,14 @@
 import type { HoldMinutes, HoldView } from '../../shared/hold.js';
-import type { AccountView, AppChoice, AppState, Channel, Request, Response, Result } from '../../shared/ipc.js';
+import type {
+  AccountView,
+  AppChoice,
+  AppState,
+  Channel,
+  Request,
+  Response,
+  Result,
+  StartupView,
+} from '../../shared/ipc.js';
 import { profileView, settingsView } from '../app-state.js';
 import { appKey } from '../core/config.js';
 import { NEUTRAL_APPS } from '../core/neutral-apps.js';
@@ -27,6 +36,8 @@ export type HandlerDeps = {
   holdStart: (minutes: HoldMinutes) => HoldView;
   /** "Let playapp switch again". */
   holdStop: () => HoldView;
+  /** "Start playapp when I sign in to Windows" (D34); throws `unavailable` when not packaged. */
+  setStartup: (on: boolean) => StartupView;
   ownProcess: string;
   /** Called after every successful change: pushes the new state to the window and the tray. */
   changed: () => void;
@@ -172,6 +183,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     ),
     'hold:start': handler('hold:start', ({ minutes }) => deps.holdStart(minutes)),
     'hold:stop': handler('hold:stop', () => deps.holdStop()),
+    'startup:set': handler('startup:set', ({ on }) => deps.setStartup(on), true),
     'playback:test': handler('playback:test', async ({ profileId }) => {
       const profile = profiles.list().find((p) => p.id === profileId);
       if (profile === undefined) throw new ValidationError('notFound', 'That profile no longer exists.');

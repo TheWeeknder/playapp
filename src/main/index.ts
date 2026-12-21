@@ -24,6 +24,7 @@ import { SpotifyProvider } from './music/spotify/spotify-provider.js';
 import { SafeStorageTokenStore } from './music/spotify/token-store.js';
 import { PlayController, statusFor } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
+import { Startup } from './startup.js';
 import { StateHub } from './state-hub.js';
 import { createTray, type AppTray } from './tray/tray.js';
 import { clockTime, holdText, type HoldMinutes, type HoldView } from '../shared/hold.js';
@@ -86,6 +87,10 @@ async function main(): Promise<void> {
     log('second copy started: opening settings');
     settingsWindow.open();
   });
+  const startup = new Startup(app.isPackaged, {
+    willLaunch: () => app.getLoginItemSettings().executableWillLaunchAtLogin,
+    set: (openAtLogin) => app.setLoginItemSettings({ openAtLogin }),
+  });
   const stateHub = new StateHub(music.initialStatus, {
     tray: (text) => tray?.setStatus(text),
     window: () => (settingsWindow.isOpen() ? settingsWindow : null),
@@ -97,6 +102,7 @@ async function main(): Promise<void> {
         account: accountView(music.auth, music.isSigningIn()),
         trayStatus,
         hold: holdView(switcher.holdState()),
+        startup: startup.view(),
         importNotice: imported.status === 'failed' ? imported.message : null,
         ownProcess,
       }),
@@ -175,6 +181,11 @@ async function main(): Promise<void> {
       testPlayback: (profileId, uri) => player.test(profileId, uri),
       holdStart: (minutes) => startHold(minutes, 'window'),
       holdStop: () => letSwitchAgain('window: let playapp switch again'),
+      setStartup: (on) => {
+        const view = startup.set(on);
+        log(`start with Windows: ${view.on ? 'on' : 'off'}`);
+        return view;
+      },
       ownProcess,
       changed: () => stateHub.publish(),
       log,

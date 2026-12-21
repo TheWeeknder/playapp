@@ -4,9 +4,9 @@ import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS 
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, muted, nonNull } from './common.js';
 
-/** Timings, the ignore list and the Spotify account. */
+/** Timings, the ignore list, start with Windows and the Spotify account. */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
-  return h('section', {}, timings(ui, act), ignoreList(ui, act), account(ui, act));
+  return h('section', {}, timings(ui, act), ignoreList(ui, act), startup(ui, act), account(ui, act));
 }
 
 function timings(ui: Ui, act: Actions): HTMLElement[] {
@@ -91,6 +91,26 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement[] {
       h('li', {}, h('span', {}, `explorer.exe, only these windows: ${explorerOverlays.join(', ')}`)),
       h('li', {}, h('span', {}, `${ownProcess} (playapp itself)`)),
     ),
+  ];
+}
+
+function startup(ui: Ui, act: Actions): HTMLElement[] {
+  const { available, on } = ui.app.startup;
+  return [
+    h('h2', {}, 'Start with Windows'),
+    h(
+      'label',
+      { class: 'row' },
+      h('input', {
+        type: 'checkbox',
+        checked: on,
+        disabled: !available,
+        onchange: (event: Event) => act.setStartup(event.target instanceof HTMLInputElement && event.target.checked),
+      }),
+      h('span', {}, 'Start playapp when I sign in to Windows'),
+    ),
+    ...(available ? [] : [muted('Only in the packaged app (npm run package).')]),
+    ...nonNull(errorFor(ui, 'startup')),
   ];
 }
 
