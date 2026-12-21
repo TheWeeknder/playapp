@@ -119,15 +119,15 @@ Asked for by a user who wants to read or research without the music changing.
 - **Logs:** `hold: on (60 min)` and `hold: off (by you)` / `hold: off (timer)`.
 - **Tests:** 365 pass (`5c74655`: core, Switcher and PlayController; `765ec63`: words, validators and handlers).
 
-**Manual:**
+**Manual (2026-12-20):**
 
 | Check | Result |
 |---|---|
-| "Until I turn it off", then another profile's app for over 60 s: no switch; tray and window show it | Not run yet |
-| "Let playapp switch again" (tray and window): the wait starts, then that profile plays | Not run yet |
-| "30 minutes": the end time shown is right, and it ends on its own | Not run yet |
-| Music changed by hand during a hold, then released: it switches, with no "Paused by you" | Not run yet |
-| Restart while held: switching is on again | Not run yet |
+| "Until I turn it off", then another profile's app for over 60 s: no switch; tray and window show it | **Passed** |
+| "Let playapp switch again" (tray and window): the wait starts, then that profile plays | **Passed** |
+| "30 minutes": the end time shown is right, and it ends on its own | **Passed** |
+| Music changed by hand during a hold, then released: it switches, with no "Paused by you" | **Passed** |
+| Restart while held: switching is on again | **Passed** |
 
 ## Problems found
 
