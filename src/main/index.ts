@@ -111,13 +111,20 @@ async function main(): Promise<void> {
     (profileId) => profiles.list().find((p) => coreProfileId(p.id) === profileId)?.name ?? 'profile',
   );
 
-  // Focus changes drive the core. Only the process name is logged, and only when it changes.
+  // Focus changes drive the core. Only the process name is logged (marked "(ignored)" for neutral
+  // windows, never with a title), and only when that line changes.
   const recentApps = new RecentApps();
   const watcher = new PaymoWatcher();
   let lastApp: string | null | undefined;
+  let lastLine = '';
   watcher.start((reading) => {
     const name = reading?.processName ?? null;
-    if (name !== lastApp) log(`focus: ${name ?? '(no focused window)'}`);
+    const line =
+      reading === null
+        ? 'focus: (no focused window)'
+        : `focus: ${reading.processName}${switcher.isNeutral(reading.processName, reading.title) ? ' (ignored)' : ''}`;
+    if (line !== lastLine) log(line);
+    lastLine = line;
     if (reading !== null && name !== lastApp) recentApps.record(reading.processName, reading.description);
     lastApp = name;
     if (reading === null) switcher.noFocus();

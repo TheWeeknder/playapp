@@ -15,7 +15,10 @@ export const NEUTRAL_APPS: ReadonlySet<string> = new Set([
  * Windows shell overlays (Alt-Tab, taskbar flyouts, unlock animation, the desktop) all run as
  * explorer.exe. Real File Explorer folder windows are also explorer.exe but have other titles:
  * those are NOT neutral, so explorer.exe itself can be linked to a profile.
- * "Program Manager" is the desktop window (a click on the desktop focuses it).
+ * "System tray overflow window." (with the full stop) is the taskbar's "Show hidden icons" flyout,
+ * seen live on 2026-12-20; an empty-taskbar click shows as "".
+ * "Program Manager" is the desktop window's title (not seen live: the desktop showed as "" here).
+ * Titles are in the Windows display language (English here).
  */
 export const NEUTRAL_EXPLORER_TITLES: ReadonlySet<string> = new Set([
   '',
@@ -23,4 +26,5 @@ export const NEUTRAL_EXPLORER_TITLES: ReadonlySet<string> = new Set([
   'TaskbarExtendedUIFlyout',
   'UnlockingWindow',
   'Program Manager',
+  'System tray overflow window.',
 ]);

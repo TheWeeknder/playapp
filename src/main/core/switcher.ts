@@ -1,3 +1,4 @@
+import { isNeutral } from './neutral.js';
 import { initialState, step } from './step.js';
 import type { Config, Effect, Hold, Input, PlayOutcome } from './types.js';
 
@@ -66,6 +67,11 @@ export class Switcher {
 
   holdState(): Hold | null {
     return this.state.hold;
+  }
+
+  /** Whether this focus would be ignored, by the current config (for the log only). */
+  isNeutral(processName: string, title: string): boolean {
+    return isNeutral({ kind: 'focus', processName, title, timestamp: this.scheduler.now() }, this.config);
   }
 
   /** Profiles or settings changed while running: switch to `config` and apply the D23 rule. */

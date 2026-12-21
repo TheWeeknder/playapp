@@ -47,7 +47,7 @@ A neutral window is ignored completely (D11). Focusing it never starts, cancels 
 | `SearchHost.exe` | Start menu and search |
 | `LockApp.exe` | Lock screen; while it has focus the dwell timer pauses (D12) |
 | `ShellExperienceHost.exe`, `ShellHost.exe` | Tray overflow and notification area, which take focus when the user opens playapp's tray icon |
-| `explorer.exe` with title `""`, `Task Switching`, `TaskbarExtendedUIFlyout`, `UnlockingWindow` or `Program Manager` | Alt-Tab, the taskbar and its flyouts, the unlock animation and the desktop (`Program Manager` is the desktop window's title; added without a live check). File Explorer folder windows are also `explorer.exe` but have other titles, so they are **not** neutral. |
+| `explorer.exe` with title `""`, `Task Switching`, `TaskbarExtendedUIFlyout`, `UnlockingWindow`, `System tray overflow window.` or `Program Manager` | Alt-Tab, the taskbar (`""`) and its flyouts, the "Show hidden icons" flyout (`System tray overflow window.`, with the full stop), the unlock animation and the desktop (`Program Manager`; not seen live, the desktop showed as `""`). File Explorer folder windows are also `explorer.exe` but have other titles, so they are **not** neutral. Titles are in the Windows display language. |
 | No focused window | Nothing to match |
 
 **Also neutral:**
@@ -60,7 +60,7 @@ The settings window shows the built-in entries and playapp's own process read-on
 - Process names are compared case-insensitively.
 - The built-in neutral apps and playapp's own process can't be linked to a profile or added to the ignore list. An app can't be in both a profile and the ignore list.
 - `explorer.exe` can be linked: then File Explorer windows count as that profile's app, while the overlay titles above stay neutral.
-- The `explorer.exe` check is the only place a window title is read (D3 still holds for matching profiles). Titles are never stored or logged.
+- The `explorer.exe` check is the only place a window title is read (D3 still holds for matching profiles). Titles are never stored or logged; the log marks an ignored focus as `focus: explorer.exe (ignored)`.
 
 ## 6. Live config changes (D23)
 

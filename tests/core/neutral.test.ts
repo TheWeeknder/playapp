@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createConfig } from '../../src/main/core/config.js';
 import { isNeutral } from '../../src/main/core/neutral.js';
 import { TEST_PROFILES } from './helpers/profiles.js';
+import { run, startPlaying, tick } from './helpers/run.js';
 
 const config = createConfig({ profiles: TEST_PROFILES }); // default ignoredApps: ['Spotify.exe']
 const focus = (processName: string, title = '<redacted>') =>
@@ -22,7 +23,7 @@ describe('isNeutral', () => {
     },
   );
 
-  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager'])(
+  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager', 'System tray overflow window.'])(
     'explorer.exe with title "%s" is neutral',
     (title) => {
       expect(isNeutral(focus('explorer.exe', title), config)).toBe(true);
@@ -32,6 +33,11 @@ describe('isNeutral', () => {
 
   it('a real File Explorer folder window is NOT neutral', () => {
     expect(isNeutral(focus('explorer.exe', 'Downloads'), config)).toBe(false);
+  });
+
+  it('titles must match exactly (no near-misses)', () => {
+    expect(isNeutral(focus('explorer.exe', 'System tray overflow window'), config)).toBe(false);
+    expect(isNeutral(focus('explorer.exe', 'system tray overflow window.'), config)).toBe(false);
   });
 
   it.each(['Code.exe', 'cmd.exe', 'Notepad.exe', 'RobloxPlayerBeta.exe'])(
@@ -88,10 +94,37 @@ describe('linking explorer.exe (File Explorer)', () => {
     expect(linked.profileByApp.get('explorer.exe')).toBe('files');
   });
 
-  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager'])(
+  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager', 'System tray overflow window.'])(
     'the taskbar, desktop and overlays (title "%s") stay neutral even when explorer.exe is linked',
     (title) => {
       expect(isNeutral(focus('explorer.exe', title), linked)).toBe(true);
     },
   );
+});
+
+describe('check 8 from the real clicks (2026-12-20), explorer.exe linked to "files"', () => {
+  const linked = createConfig({
+    profiles: [...TEST_PROFILES, { id: 'files', playlistId: 'pl-files', apps: ['explorer.exe'] }],
+  }); // leave wait 60 s
+  const at = (t: number, title: string) => ({ kind: 'focus', processName: 'explorer.exe', title, timestamp: t }) as const;
+
+  it('taskbar, "Show hidden icons" and back: no switch; a folder window switches after the leave wait', () => {
+    const playing = startPlaying(linked, 'Code.exe');
+    const { effects } = run(
+      linked,
+      [
+        at(0, ''), // empty taskbar
+        tick(70_000),
+        at(70_000, 'System tray overflow window.'), // Show hidden icons
+        tick(140_000),
+        at(140_000, ''),
+        tick(210_000),
+        at(210_000, 'Documents'), // a File Explorer folder window
+        tick(269_999),
+        tick(270_000),
+      ],
+      playing,
+    );
+    expect(effects).toEqual([{ type: 'play', profileId: 'files', playlistId: 'pl-files', at: 270_000 }]);
+  });
 });

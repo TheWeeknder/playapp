@@ -150,3 +150,14 @@ describe('Switcher: keep current music (D31)', () => {
     expect(played).toEqual([]);
   });
 });
+
+describe('Switcher.isNeutral (log only)', () => {
+  it('uses the current config, ignore list included', () => {
+    const { switcher } = setup();
+    expect(switcher.isNeutral('explorer.exe', 'System tray overflow window.')).toBe(true);
+    expect(switcher.isNeutral('explorer.exe', 'Documents')).toBe(false);
+    expect(switcher.isNeutral('Spotify.exe', '<redacted>')).toBe(true);
+    switcher.updateConfig(createConfig({ profiles: TEST_PROFILES, ignoredApps: [] }));
+    expect(switcher.isNeutral('Spotify.exe', '<redacted>')).toBe(false);
+  });
+});

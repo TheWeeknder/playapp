@@ -90,13 +90,14 @@ A build check confirmed that every import in `dist/renderer` resolves to a URL t
 | Check | Result |
 |---|---|
 | v1 success test after the switch to SQLite (`e099f3d`) | **Passed** |
-| Window security in DevTools: no `require`/`process`, only `invoke` and `onStateChanged`, unknown channel rejected, inline script blocked, navigation blocked | Not run yet |
+| Window security in DevTools: no `require`/`process`, only `invoke` and `onStateChanged`, unknown channel rejected, inline script blocked, navigation blocked | **Passed** |
+| Profile editor: create, apps (recent, running, typed), playlist picker, error messages, typing during an update | **Passed** |
+| Real Spotify: picker lists every playlist, test playback, sign-in from the window | **Passed** |
+| Timings (every limit) and ignore list in the window | **Passed** |
+| Editing while running (D23): change the playing profile's playlist, delete it, move an app during a wait | **Passed** |
+| `explorer.exe` linked: taskbar, "Show hidden icons" and desktop clicks stay neutral | **Failed**: "Show hidden icons" switched the music to the `explorer.exe` profile. Fixed (see Problems found); re-test pending |
 | Mock mode: whole window | Not run yet |
-| Real Spotify: picker lists every playlist, test playback, sign-in from the window | Not run yet |
-| Editing while running (D23): move an app during a dwell, delete the playing profile, change its playlist | Not run yet |
-| Timings and ignore list in the window | Not run yet |
 | `npm run package`: window opens, `node:sqlite` works | Not run yet |
-| `explorer.exe` linked: taskbar and desktop clicks stay neutral | Not run yet |
 
 ## Added after the milestone: Keep current music (D31)
 
@@ -129,6 +130,11 @@ Asked for by a user who wants to read or research without the music changing.
 
 ## Problems found
 
+- **"Show hidden icons" counted as File Explorer** (manual check 8). With `explorer.exe` linked, clicking the taskbar's "Show hidden icons" button switched the music after the leave wait.
+  - A throwaway console-only script (not committed) showed that the flyout is `explorer.exe` titled `System tray overflow window.` (with the full stop), which wasn't on the neutral list. An empty-taskbar click is `""`, which already was.
+  - The title is now neutral, with a test built from the real clicks.
+  - The log line couldn't show it, because `focus: explorer.exe` looked the same for both kinds of window. Ignored focuses are now logged as `focus: explorer.exe (ignored)` (still no title).
+
 - **PowerShell 5.1 breaks `git commit -m` messages that contain double quotes:** the commit failed with `error: pathspec '…' did not match`. Commits are made with `git commit -F <file>` instead.
 - **The URL parser removes `.` and `..` (and `%2e`) before the protocol handler sees the path.** So `renderer/./settings.html` is simply the settings page. One test expectation was wrong and was fixed. Encoded paths still can't escape, because `%` and `\` aren't allowed.
 - **Electron quits when its last window closes**, which a tray app must not do: `app.on('window-all-closed', () => {})`.
@@ -137,7 +143,8 @@ Asked for by a user who wants to read or research without the music changing.
 
 ## Open questions
 
-- **`Program Manager`:** added as a neutral `explorer.exe` title for the desktop, without live data (Spike A logged no desktop click). Confirm with `explorer.exe` linked.
+- **`Program Manager`:** still not seen live. In the check-8 diagnostic the desktop showed as `""`, which is already neutral. It's kept in case other setups use it.
+- **Window titles are in the Windows display language.** The neutral `explorer.exe` titles are the English ones; another language or a Windows update may need new entries.
 - **`node:sqlite` is experimental:** re-check it at every Electron major upgrade. The `Db` wrapper is the only file that would change.
 - **There is no sign-out in the window**, and no "sign in with another account". Needed for v1?
 - **Renamed profiles:** logs use ids only, so old log lines can't be matched to names. A deliberate privacy trade-off.
