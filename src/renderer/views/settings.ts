@@ -15,7 +15,7 @@ function timings(ui: Ui, act: Actions): HTMLElement[] {
     h('h2', {}, 'Timings'),
     h(
       'form',
-      { onsubmit: submit(() => act.saveSettings()) },
+      { class: 'panel', onsubmit: submit(() => act.saveSettings()) },
       SETTING_FIELDS.map((field) =>
         h(
           'div',
@@ -41,7 +41,7 @@ function timings(ui: Ui, act: Actions): HTMLElement[] {
             : h('p', { class: 'error', role: 'alert' }, ui.settingErrors[field.key]),
         ),
       ),
-      h('button', { type: 'submit' }, 'Save timings'),
+      h('button', { type: 'submit', class: 'primary' }, 'Save timings'),
     ),
     ...nonNull(errorFor(ui, 'settings')),
   ];
@@ -100,7 +100,7 @@ function startup(ui: Ui, act: Actions): HTMLElement[] {
     h('h2', {}, 'Start with Windows'),
     h(
       'label',
-      { class: 'row' },
+      { class: 'panel row' },
       h('input', {
         type: 'checkbox',
         checked: on,
@@ -120,9 +120,9 @@ function account(ui: Ui, act: Actions): HTMLElement[] {
     h('h2', {}, 'Spotify account'),
     h(
       'div',
-      { class: 'row' },
+      { class: 'panel row' },
       h('span', {}, accountText(view)),
-      canSignIn(view) ? h('button', { type: 'button', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
+      canSignIn(view) ? h('button', { type: 'button', class: 'primary', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
       canSignOut(view) ? h('button', { type: 'button', onclick: () => act.signOut() }, 'Sign out') : null,
     ),
     ...(view.mode === 'spotify' ? [muted(OTHER_ACCOUNT_NOTE)] : []),

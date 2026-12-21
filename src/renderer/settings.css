@@ -1,7 +1,43 @@
+/* Windows 11 look (D38): system fonts and colours, 1px strokes, no shadows. */
 :root {
   color-scheme: light dark;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  --accent: var(--accent-system, #005fb8);
+  --on-accent: #ffffff;
+  --bg: #f3f3f3;
+  --layer: #ffffff;
+  --layer-hover: #f9f9f9;
+  --subtle: rgb(0 0 0 / 0.04);
+  --subtle-press: rgb(0 0 0 / 0.07);
+  --stroke: #e5e5e5;
+  --stroke-strong: #c4c4c4;
+  --text: #1b1b1b;
+  --text-2: #5f5f5f;
+  --caution: #fff4ce;
+  --critical: #c42b1c;
+  --icons: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: color-mix(in oklab, var(--accent-system, #0078d4) 55%, white);
+    --on-accent: #000000;
+    --bg: #202020;
+    --layer: #2b2b2b;
+    --layer-hover: #323232;
+    --subtle: rgb(255 255 255 / 0.06);
+    --subtle-press: rgb(255 255 255 / 0.04);
+    --stroke: #3a3a3a;
+    --stroke-strong: #5a5a5a;
+    --text: #ffffff;
+    --text-2: #c8c8c8;
+    --caution: #433519;
+    --critical: #ff99a4;
+  }
 }
 
 body {
@@ -9,88 +45,206 @@ body {
 }
 
 main {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 16px 24px;
+  max-width: 760px;
+  padding: 24px 32px 40px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-weight: 600;
 }
 
 h1 {
-  font-size: 20px;
+  font-size: 28px;
+  line-height: 36px;
   margin: 0 0 4px;
 }
 
 h2 {
-  font-size: 16px;
-  margin: 24px 0 8px;
-}
-
-.muted {
-  opacity: 0.7;
-}
-
-.notice {
-  padding: 8px 12px;
-  border: 1px solid #c90;
-  border-radius: 4px;
-}
-
-.error {
-  color: #c33;
+  font-size: 20px;
+  line-height: 28px;
+  margin: 28px 0 8px;
 }
 
 h3 {
-  font-size: 15px;
+  font-size: 14px;
   margin: 20px 0 6px;
 }
 
 h4 {
-  font-size: 13px;
-  margin: 14px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin: 16px 0 4px;
 }
+
+p {
+  margin: 4px 0;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+p.muted,
+span.muted {
+  font-size: 12px;
+}
+
+.error {
+  color: var(--critical);
+}
+
+.notice {
+  padding: 10px 14px;
+  background: var(--caution);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+}
+
+.notice::before {
+  content: "\E7BA";
+  font-family: var(--icons);
+  margin-right: 10px;
+  vertical-align: -2px;
+}
+
+/* Controls */
+
+input,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 32px;
+  padding: 4px 12px;
+  background: var(--layer);
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-strong);
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 80ms;
+}
+
+button:hover {
+  background: var(--layer-hover);
+}
+
+button:active {
+  background: var(--bg);
+  color: var(--text-2);
+}
+
+button:disabled {
+  cursor: default;
+  color: var(--text-2);
+  background: var(--subtle);
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+button.primary:hover {
+  background: color-mix(in oklab, var(--accent) 90%, var(--bg));
+}
+
+button.primary:active {
+  background: color-mix(in oklab, var(--accent) 80%, var(--bg));
+}
+
+button.danger {
+  color: var(--critical);
+}
+
+button.link {
+  min-height: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-align: left;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="number"] {
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  background: var(--layer);
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-strong);
+  border-radius: 4px;
+}
+
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="number"]:focus {
+  outline: none;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 3px;
+}
+
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* Layout pieces */
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin: 8px 0;
 }
 
-.row input {
+.row input[type="text"],
+.row input[type="search"] {
   flex: 1;
-  min-width: 0;
+  min-width: 12em;
 }
 
-input,
-button {
-  font: inherit;
-  padding: 4px 8px;
-}
-
-button.link {
-  border: none;
-  background: none;
-  padding: 0;
-  color: LinkText;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-button.danger {
-  color: #c33;
-}
-
+/* Lists sit in a panel, one row per item, as in Windows Settings. */
 .list {
   list-style: none;
   padding: 0;
-  margin: 4px 0;
+  margin: 8px 0;
+  background: var(--layer);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
 }
 
 .list li {
   display: flex;
   gap: 12px;
   align-items: center;
-  padding: 4px 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  min-height: 32px;
+  padding: 6px 16px;
+}
+
+.list li + li {
+  border-top: 1px solid var(--stroke);
 }
 
 /* The last item (a button or note) goes right, but only when the row has more than one item. */
@@ -98,42 +252,38 @@ button.danger {
   margin-left: auto;
 }
 
+.panel {
+  margin: 8px 0;
+  padding: 12px 16px;
+  background: var(--layer);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+}
+
 .badge {
   font-size: 12px;
-  padding: 1px 6px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  opacity: 0.7;
-}
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin: 12px 0 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-}
-
-.tab {
-  border: 1px solid transparent;
-  border-bottom: none;
-  background: none;
-  border-radius: 4px 4px 0 0;
-  cursor: pointer;
-}
-
-.tab.active {
-  border-color: color-mix(in srgb, currentColor 25%, transparent);
-  font-weight: 600;
+  padding: 0 8px;
+  color: var(--text-2);
+  background: var(--subtle);
+  border-radius: 10px;
 }
 
 .field {
-  margin: 12px 0;
+  padding: 12px 0;
+}
+
+.field + .field {
+  border-top: 1px solid var(--stroke);
 }
 
 .field label {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   align-items: center;
+}
+
+.field label > span:first-child {
+  flex: 1;
 }
 
 .field input {
@@ -144,6 +294,28 @@ button.danger {
   margin: 2px 0 0;
 }
 
+/* Header, tabs and hold */
+
+header > .muted {
+  margin: 0 0 12px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 16px 0 0;
+}
+
+.tab {
+  background: none;
+  border-color: transparent;
+}
+
+.tab.active {
+  background: var(--subtle);
+  font-weight: 600;
+}
+
 .hold {
   margin: 8px 0;
 }
@@ -152,29 +324,47 @@ button.danger {
   margin: 0;
 }
 
-.setup {
-  margin: 16px 0 0;
-  padding: 4px 12px;
-  border: 1px solid #c90;
-  border-radius: 4px;
+.hold.on {
+  padding: 8px 12px;
+  background: color-mix(in oklab, var(--accent) 14%, var(--layer));
+  border: 1px solid color-mix(in oklab, var(--accent) 40%, var(--stroke));
+  border-radius: 8px;
 }
 
-.setup p {
-  margin: 8px 0 4px;
+/* First-run steps (D35) */
+
+.setup {
+  margin: 24px 0 0;
+  padding: 12px 16px;
+  background: var(--layer);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+}
+
+.setup > p {
+  font-weight: 600;
 }
 
 .setup ol {
-  margin: 0 0 8px;
-  padding-left: 0;
+  margin: 4px 0 0;
+  padding: 0;
   list-style: none;
 }
 
-.setup li.done {
-  opacity: 0.7;
+.setup li {
+  padding: 4px 0;
 }
 
-.hold.on {
-  padding: 4px 12px;
-  border: 1px solid #c90;
-  border-radius: 4px;
+.setup li.done {
+  color: var(--text-2);
+}
+
+.setup li.done > span {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

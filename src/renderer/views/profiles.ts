@@ -38,7 +38,7 @@ export function profileList(ui: Ui, act: Actions): HTMLElement {
         value: ui.drafts.newName,
         oninput: (e) => act.draft('newName', inputValue(e)),
       }),
-      h('button', { type: 'submit' }, 'Create profile'),
+      h('button', { type: 'submit', class: 'primary' }, 'Create profile'),
     ),
     errorFor(ui, 'create'),
   );
