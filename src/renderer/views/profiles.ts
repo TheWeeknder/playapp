@@ -3,7 +3,6 @@ import { h, inputValue, submit } from '../dom.js';
 import { profileSummary, sortProfiles } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, muted } from './common.js';
-import { setupPanel } from './setup.js';
 
 /** The profiles in the sidebar, and the form to create one. */
 export function profileNav(ui: Ui, act: Actions): HTMLElement {
@@ -38,7 +37,7 @@ export function profileNav(ui: Ui, act: Actions): HTMLElement {
   );
 }
 
-/** The right pane when no profile is open: the first-run steps, or where to start. */
+/** The right pane when no profile is open. */
 export function welcomePane(ui: Ui): HTMLElement {
   const empty = ui.app.profiles.length === 0;
   return h(
@@ -46,6 +45,5 @@ export function welcomePane(ui: Ui): HTMLElement {
     {},
     h('h1', {}, 'Profiles'),
     muted(empty ? 'Create a profile on the left.' : 'Choose a profile on the left, or create one.'),
-    setupPanel(ui),
   );
 }
