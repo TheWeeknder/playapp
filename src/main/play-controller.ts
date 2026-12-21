@@ -3,7 +3,8 @@ import type { MusicProvider, PlayResult } from './music/music-provider.js';
 
 /**
  * Runs the core's play effects on the music provider, one at a time, and reports each result
- * back to the core (playResult) and to the tray (status text).
+ * back to the core (playResult) and to the tray (status text). The tray shows the profile's name
+ * (`nameOf`); the log only ever gets the profile id, never names.
  */
 export class PlayController {
   private chain: Promise<void> = Promise.resolve();
@@ -13,17 +14,20 @@ export class PlayController {
   private readonly report: (profileId: string, outcome: PlayOutcome) => void;
   private readonly onStatus: (text: string) => void;
   private readonly log: (message: string) => void;
+  private readonly nameOf: (profileId: string) => string;
 
   constructor(
     provider: MusicProvider,
     report: (profileId: string, outcome: PlayOutcome) => void,
     onStatus: (text: string) => void,
     log: (message: string) => void,
+    nameOf: (profileId: string) => string = (profileId) => profileId,
   ) {
     this.provider = provider;
     this.report = report;
     this.onStatus = onStatus;
     this.log = log;
+    this.nameOf = nameOf;
   }
 
   /** Queue a play effect. The returned promise settles when this play has finished. */
@@ -54,13 +58,13 @@ export class PlayController {
     const detail = result.outcome === 'failed' ? ` (${result.reason}: ${result.message})` : '';
     this.log(`play ${effect.profileId}: ${result.outcome}${detail}`);
     this.report(effect.profileId, result.outcome);
-    this.onStatus(statusFor(effect.profileId, result));
+    this.onStatus(statusFor(this.nameOf(effect.profileId), result));
   }
 }
 
-/** The tray's status line for a play result. */
-export function statusFor(profileId: string, result: PlayResult): string {
-  if (result.outcome === 'ok') return `Playing: ${profileId}`;
+/** The tray's status line for a play result. `profileName` is shown, never logged. */
+export function statusFor(profileName: string, result: PlayResult): string {
+  if (result.outcome === 'ok') return `Playing: ${profileName}`;
   if (result.outcome === 'overridden') return 'Paused by you';
   switch (result.reason) {
     case 'signedOut':

@@ -4,27 +4,18 @@ import { parseEnv } from 'node:util';
 import type { ProfileConfig } from '../core/types.js';
 import { normalizePlaylist } from './playlist.js';
 
-/** What the skeleton reads from disk. Either value missing means "use the MockProvider". */
-export type SkeletonSettings = {
-  profiles: ProfileConfig[] | null;
-  clientId: string | null;
-};
-
-/** Reads `skeleton.config.json` and `.env` from `dir`. Missing files are fine; bad content throws. */
-export function loadSettings(dir: string): SkeletonSettings {
-  const configFile = path.join(dir, 'skeleton.config.json');
+/** The Spotify Client ID from `<dir>/.env`, or null (then the MockProvider is used). */
+export function loadClientId(dir: string): string | null {
   const envFile = path.join(dir, '.env');
-  return {
-    profiles: existsSync(configFile) ? parseSkeletonConfig(readFileSync(configFile, 'utf8')) : null,
-    clientId: existsSync(envFile) ? parseClientId(readFileSync(envFile, 'utf8')) : null,
-  };
+  return existsSync(envFile) ? parseClientId(readFileSync(envFile, 'utf8')) : null;
 }
 
 const SHAPE = '{ "profiles": [{ "id": "focus", "apps": ["Code.exe"], "playlist": "<link, URI or ID>" }] }';
 
 /**
  * `{ "profiles": [{ "id", "apps", "playlist" }, ...] }` -> profiles, each playlist normalised to
- * `spotify:playlist:<id>` (see normalizePlaylist). Duplicate ids and apps are checked by createConfig.
+ * `spotify:playlist:<id>` (see normalizePlaylist). Only used by the one-time import into the
+ * database (data/skeleton-import.ts); profiles now live in SQLite.
  */
 export function parseSkeletonConfig(json: string): ProfileConfig[] {
   const data: unknown = JSON.parse(json);

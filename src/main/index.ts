@@ -1,9 +1,13 @@
 import { hostname } from 'node:os';
 import path from 'node:path';
 import { app, safeStorage, shell } from 'electron';
-import { loadSettings, type SkeletonSettings } from './config/skeleton-config.js';
-import { createConfig } from './core/config.js';
+import { loadClientId } from './config/skeleton-config.js';
 import { Switcher } from './core/switcher.js';
+import { ConfigService, coreProfileId } from './data/config-service.js';
+import { ProfileService } from './data/profile-service.js';
+import { importSkeletonConfig } from './data/skeleton-import.js';
+import { createSqliteStore } from './data/sqlite-repositories.js';
+import { Db } from './db/database.js';
 import { PaymoWatcher } from './focus/paymo-watcher.js';
 import { log, logToFile } from './log.js';
 import { MockProvider } from './music/mock-provider.js';
@@ -30,23 +34,35 @@ app
 async function main(): Promise<void> {
   const dataDir = app.getPath('userData');
   logToFile(dataDir);
-  // Dev: read the config from the repo root. Packaged: from the app's userData folder.
+  // .env and skeleton.config.json: the repo root in dev, the userData folder when packaged.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
-  const settings = loadSettings(settingsDir);
-  const music = await setupMusic(settings, dataDir);
+  const music = await setupMusic(loadClientId(settingsDir), dataDir);
   log(`playapp starting (settings from ${settingsDir}, provider: ${music.provider.name})`);
 
-  const config = createConfig({
-    profiles: settings.profiles ?? [{ id: 'focus', playlistId: 'mock:focus', apps: ['Code.exe'] }],
-    // electron.exe in dev, playapp.exe packaged: its tray menu takes focus and must not cancel a dwell.
-    ownProcess: path.win32.basename(process.execPath),
+  // Profiles and settings live in userData/playapp.db (D8), never in the repo.
+  // electron.exe in dev, playapp.exe packaged: its tray menu takes focus and must not cancel a dwell.
+  const ownProcess = path.win32.basename(process.execPath);
+  const db = Db.open(path.join(dataDir, 'playapp.db'));
+  const store = createSqliteStore(db);
+  const configService = new ConfigService(store, ownProcess);
+  const profiles = new ProfileService(store, configService, ownProcess);
+  importSkeletonConfig(path.join(settingsDir, 'skeleton.config.json'), {
+    store,
+    config: configService,
+    profiles,
+    log,
   });
+  const config = configService.build();
+  log(`profiles: ${config.profiles.length} active`);
+
   const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect));
+  configService.onChange((next) => switcher.updateConfig(next)); // edits take effect live (D23)
   const player = new PlayController(
     music.provider,
     (profileId, outcome) => switcher.playResult(profileId, outcome),
     (text) => tray?.setStatus(text),
     log,
+    (profileId) => profiles.list().find((p) => coreProfileId(p.id) === profileId)?.name ?? 'profile',
   );
 
   // Focus changes drive the core. Only the process name is logged, and only when it changes.
@@ -74,6 +90,7 @@ async function main(): Promise<void> {
       log('quitting');
       watcher.stop();
       switcher.dispose();
+      db.close();
       tray?.destroy();
       app.quit();
     },
@@ -83,21 +100,21 @@ async function main(): Promise<void> {
 
 type Music = { provider: MusicProvider; initialStatus: string; signIn: () => Promise<string> };
 
-/** Spotify when both the Client ID and the playlist are configured; otherwise the mock provider. */
-async function setupMusic(settings: SkeletonSettings, dataDir: string): Promise<Music> {
-  if (settings.clientId === null || settings.profiles === null) {
+/** Spotify when a Client ID is configured in .env; otherwise the mock provider. */
+async function setupMusic(clientId: string | null, dataDir: string): Promise<Music> {
+  if (clientId === null) {
     return {
       provider: new MockProvider(log),
       initialStatus: 'Idle (mock: no Spotify config)',
       signIn: async () => {
-        log('sign in: no .env Client ID or skeleton.config.json, so the mock provider is used.');
+        log('sign in: no .env Client ID, so the mock provider is used.');
         return 'Idle (mock: no Spotify config)';
       },
     };
   }
 
   const auth = new SpotifyAuth({
-    clientId: settings.clientId,
+    clientId,
     store: await SafeStorageTokenStore.open(path.join(dataDir, 'spotify-tokens.bin'), {
       isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
       encrypt: (text) => safeStorage.encryptStringAsync(text),

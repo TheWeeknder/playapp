@@ -91,6 +91,23 @@ describe('PlayController', () => {
   });
 });
 
+describe('PlayController names', () => {
+  it('shows the profile name in the status but logs only the id', async () => {
+    const statuses: string[] = [];
+    const logs: string[] = [];
+    const controller = new PlayController(
+      new MockProvider(() => {}),
+      () => {},
+      (text) => statuses.push(text),
+      (line) => logs.push(line),
+      (id) => (id === '7' ? 'Deep work' : '?'),
+    );
+    await controller.handle({ type: 'play', profileId: '7', playlistId: 'mock:focus' });
+    expect(statuses).toEqual(['Playing: Deep work']);
+    expect(logs).toEqual(['play 7: ok']);
+  });
+});
+
 describe('statusFor', () => {
   it('maps every failure reason to a status line', () => {
     const failed = (reason: Extract<PlayResult, { outcome: 'failed' }>['reason']): PlayResult => ({
