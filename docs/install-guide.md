@@ -27,9 +27,9 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 1. playapp has no main window. It runs as a small dot (its "tray icon") among the icons next to the clock, at the bottom right of the screen. If you don't see it, click the **^** (Show hidden icons) arrow there. Right-click the dot for its menu.
 2. The first time, the settings window opens by itself with **four steps**:
-   1. **Sign in to Spotify:** open the **Settings** tab and click **Sign in to Spotify**. Your browser opens, so approve playapp there, then come back.
-   2. **Create a profile:** type a name, such as "Focus", and click **Create profile**.
-   3. **Add an app to it:** open the profile and add the app you use for that activity.
+   1. **Sign in to Spotify:** click **Settings** at the bottom left of the window, then **Sign in to Spotify**. Your browser opens, so approve playapp there, then come back.
+   2. **Create a profile:** in the box on the left, type a name, such as "Focus", and click **Create**.
+   3. **Add an app to it:** click the profile on the left and add the app you use for that activity.
       - **Recently focused** lists apps you've just used.
       - **Show running apps** lists everything open.
       - You can also type the app's program file name, such as `WINWORD.EXE` for Word.
@@ -43,7 +43,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 - **Switching between profiles:** if one profile's music is already playing, playapp waits about a minute before switching, so quick glances at other apps don't change the music. You can change both waits in **Settings**.
 - **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu.
-- **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the top of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
+- **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the bottom left of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
 - **Which device plays:** if Spotify is already playing on another device, such as your phone, playapp changes the playlist there. Otherwise it plays on this PC.
 - **Start with Windows:** in **Settings**, tick **Start playapp when I sign in to Windows**.
 - **Signing out:** **Settings → Sign out**.

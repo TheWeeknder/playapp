@@ -41,6 +41,7 @@
 | D35 | First-run steps: while no profile is active, the Profiles tab shows four steps with ticks. With no profiles at all, the window opens by itself at start. | Built |
 | D36 | Installer builds have the Spotify Client ID built in (`dist/client-id.json`, written by `npm run dist` from `.env`, never committed). The packaged app reads a `.env` in its data folder first, so it can override it; dev reads only the repo's `.env`. Spotify's docs don't treat the Client ID as secret in PKCE, and only allowlisted accounts (the owner plus up to 5) can use the app. It is never logged. | Built |
 | D37 | Windows installer: per-user one-click NSIS (no admin; installs to `%LOCALAPPDATA%\Programs\playapp`), unsigned, no auto-update. appId `dev.playapp.app` must not change: the installer's upgrade GUID is derived from it. Uninstalling keeps `%APPDATA%\playapp`. | Built |
+| D38 | Windows 11 look for the settings window: system fonts (Segoe UI Variable, Segoe Fluent Icons), light and dark colours, and a sidebar (profiles, Keep current music, Settings) in place of the tabs. The Windows accent colour reaches the page through `AppState.accent` and a CSS variable set from script, which the CSP allows. Mica behind the page on Windows 11 22H2 and later, a plain colour before that. | Built |
 
 ## 5. Neutral windows
 
