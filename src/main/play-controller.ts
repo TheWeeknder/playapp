@@ -46,6 +46,15 @@ export class PlayController {
   }
 
   /**
+   * "Keep current music" ended. The user may have picked other music meanwhile, which is expected,
+   * so the next play skips the override check (like Resume).
+   */
+  allowSwitching(): void {
+    this.overridden = false;
+    this.forceNext = true;
+  }
+
+  /**
    * "Test playback" in the settings window (D15: Premium can only be found out by playing).
    * Plays `playlistUri` now, skipping the override check (the user asked for it), queued with the
    * automatic plays. The result goes to the tray and back to the caller, not to the core.

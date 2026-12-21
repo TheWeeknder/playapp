@@ -1,5 +1,5 @@
 import { initialState, step } from './step.js';
-import type { Config, Effect, Input, PlayOutcome } from './types.js';
+import type { Config, Effect, Hold, Input, PlayOutcome } from './types.js';
 
 export type TimerHandle = unknown;
 
@@ -21,11 +21,19 @@ export class Switcher {
   private config: Config;
   private readonly scheduler: Scheduler;
   private readonly onEffect: (effect: Effect) => void;
+  private readonly onHoldChanged: (hold: Hold | null) => void;
 
-  constructor(config: Config, scheduler: Scheduler, onEffect: (effect: Effect) => void) {
+  /** `onHoldChanged` hears every change of "Keep current music", including its timer running out. */
+  constructor(
+    config: Config,
+    scheduler: Scheduler,
+    onEffect: (effect: Effect) => void,
+    onHoldChanged: (hold: Hold | null) => void = () => {},
+  ) {
     this.config = config;
     this.scheduler = scheduler;
     this.onEffect = onEffect;
+    this.onHoldChanged = onHoldChanged;
   }
 
   focus(processName: string, title: string): void {
@@ -42,6 +50,22 @@ export class Switcher {
 
   resumeAuto(): void {
     this.send({ kind: 'resumeAuto', timestamp: this.scheduler.now() });
+  }
+
+  /** "Keep current music" (D31) for `durationMs`, or until release() when null. */
+  hold(durationMs: number | null): void {
+    this.send({ kind: 'hold', durationMs, timestamp: this.scheduler.now() });
+  }
+
+  /** Ends "Keep current music". Returns whether it was on. */
+  release(): boolean {
+    if (this.disposed || this.state.hold === null) return false;
+    this.send({ kind: 'release', timestamp: this.scheduler.now() });
+    return true;
+  }
+
+  holdState(): Hold | null {
+    return this.state.hold;
   }
 
   /** Profiles or settings changed while running: switch to `config` and apply the D23 rule. */
@@ -65,8 +89,10 @@ export class Switcher {
   private send(input: Input): void {
     if (this.disposed) return;
     const result = step(this.state, input, this.config);
+    const holdBefore = this.state.hold;
     this.state = result.state;
     this.armTimer();
+    if (this.state.hold !== holdBefore) this.onHoldChanged(this.state.hold);
     for (const effect of result.effects) this.onEffect(effect);
   }
 

@@ -9,6 +9,8 @@ export type Input =
   | { kind: 'tick'; timestamp: number } // time passes, nothing else happens
   | { kind: 'manualOverride'; timestamp: number } // user took control: pause auto-switching
   | { kind: 'resumeAuto'; timestamp: number } // end the pause early
+  | { kind: 'hold'; durationMs: number | null; timestamp: number } // "Keep current music": no switching (null = until released)
+  | { kind: 'release'; timestamp: number } // end the hold
   | { kind: 'playResult'; profileId: string; outcome: PlayOutcome; timestamp: number } // what the music provider did with a play effect
   | { kind: 'configChanged'; timestamp: number }; // profiles or settings were edited: step() now gets the new config (D23)
 
@@ -37,6 +39,9 @@ export type Config = {
   readonly ownProcess: string | null;
 };
 
+/** "Keep current music": until = when it ends on its own, or null for "until released". */
+export type Hold = { until: number | null };
+
 /** A profile waiting for its dwell time to pass before it plays. */
 export type Candidate = { profileId: string; deadline: number };
 
@@ -48,8 +53,9 @@ export type State = {
   focusedProfileId: string | null; // profile of the last non-neutral focus (null = unlinked or unknown)
   candidate: Candidate | null;
   pausedUntil: number | null; // end of a manual override
+  hold: Hold | null; // "Keep current music" is on: nothing is played until it ends (D31)
   lockedSince: number | null; // PC locked since then: the dwell is paused
-  nextDeadline: number | null; // earliest time step() needs a tick (pause end, or dwell end if unlocked)
+  nextDeadline: number | null; // earliest time step() needs a tick (pause end, hold end, or dwell end if unlocked)
   lastTimestamp: number | null; // latest input time seen; earlier timestamps are clamped up to it
 };
 

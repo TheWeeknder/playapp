@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createConfig } from '../../src/main/core/config.js';
 import { Switcher } from '../../src/main/core/switcher.js';
-import type { Effect } from '../../src/main/core/types.js';
+import type { Effect, Hold } from '../../src/main/core/types.js';
 import { FakeScheduler } from './helpers/fake-scheduler.js';
 import { TEST_PROFILES } from './helpers/profiles.js';
 
@@ -100,5 +100,53 @@ describe('Switcher.updateConfig (D23)', () => {
     switcher.dispose();
     switcher.updateConfig(config);
     expect(scheduler.pendingTimers).toBe(0);
+  });
+});
+
+describe('Switcher: keep current music (D31)', () => {
+  function setupWithHold() {
+    const scheduler = new FakeScheduler();
+    const played: { profileId: string; at: number }[] = [];
+    const holds: (Hold | null)[] = [];
+    const switcher = new Switcher(
+      config,
+      scheduler,
+      (effect: Effect) => played.push({ profileId: effect.profileId, at: scheduler.now() }),
+      (hold) => holds.push(hold),
+    );
+    return { scheduler, switcher, played, holds };
+  }
+
+  it('arms the timer for the hold end and reports when it runs out', () => {
+    const { scheduler, switcher, played, holds } = setupWithHold();
+    switcher.hold(30 * 60_000);
+    switcher.focus('Code.exe', '<redacted>');
+    expect(switcher.holdState()).toEqual({ until: 30 * 60_000 });
+    expect(scheduler.pendingTimers).toBe(1);
+
+    scheduler.advanceBy(30 * 60_000); // hold ends -> enter dwell
+    expect(holds).toEqual([{ until: 30 * 60_000 }, null]);
+    expect(switcher.holdState()).toBeNull();
+    scheduler.advanceBy(10_000);
+    expect(played).toEqual([{ profileId: 'focus', at: 30 * 60_000 + 10_000 }]);
+  });
+
+  it('release() reports whether a hold was on, and only real changes are reported', () => {
+    const { switcher, holds } = setupWithHold();
+    expect(switcher.release()).toBe(false);
+    switcher.hold(null);
+    switcher.focus('Code.exe', '<redacted>'); // hold unchanged: not reported
+    expect(switcher.release()).toBe(true);
+    expect(switcher.release()).toBe(false);
+    expect(holds).toEqual([{ until: null }, null]);
+  });
+
+  it('holding until released leaves no timer', () => {
+    const { scheduler, switcher, played } = setupWithHold();
+    switcher.focus('Code.exe', '<redacted>');
+    switcher.hold(null);
+    expect(scheduler.pendingTimers).toBe(0);
+    scheduler.advanceBy(10 * 3_600_000);
+    expect(played).toEqual([]);
   });
 });

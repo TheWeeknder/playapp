@@ -89,6 +89,17 @@ describe('PlayController', () => {
     await controller.handle(effect);
     expect(forces).toEqual([false, true, false]);
   });
+
+  it('allowSwitching() (a hold ended) forces the next play once and clears an override', async () => {
+    const { provider, forces } = scripted([{ outcome: 'overridden' }]);
+    const { controller } = setup(provider);
+    await controller.handle(effect); // overridden
+    controller.allowSwitching();
+    expect(controller.resume()).toBe(false); // nothing left to resume
+    await controller.handle(effect);
+    await controller.handle(effect);
+    expect(forces).toEqual([false, true, false]);
+  });
 });
 
 describe('PlayController names', () => {

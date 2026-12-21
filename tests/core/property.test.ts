@@ -33,7 +33,9 @@ const APPS = [
 const EXPLORER_TITLES = ['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Downloads'];
 const KINDS: Input['kind'][] = [
   'focus', 'focus', 'focus', 'none', 'tick', 'manualOverride', 'resumeAuto', 'playResult', 'configChanged',
+  'hold', 'release',
 ];
+const HOLD_DURATIONS = [null, 2_000, 10_000]; // short, so holds end often
 const PROFILE_IDS = ['focus', 'gaming', 'productivity'];
 const OUTCOMES: PlayOutcome[] = ['ok', 'overridden', 'failed'];
 
@@ -50,6 +52,7 @@ function seededRandom(seed: number): () => number {
 function randomInput(random: () => number, timestamp: number): Input {
   const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)] as T;
   const kind = pick(KINDS);
+  if (kind === 'hold') return { kind, durationMs: pick(HOLD_DURATIONS), timestamp };
   if (kind === 'playResult') {
     return { kind, profileId: pick(PROFILE_IDS), outcome: pick(OUTCOMES), timestamp };
   }
@@ -60,7 +63,7 @@ function randomInput(random: () => number, timestamp: number): Input {
 }
 
 describe('property: random input sequences', () => {
-  it('step() never throws, never plays the current profile, plays only profiles that exist, and nextDeadline is never in the past', () => {
+  it('step() never throws, never plays the current profile, plays only profiles that exist, never plays while held, and nextDeadline is never in the past', () => {
     const random = seededRandom(20261217);
 
     for (let sequence = 0; sequence < 1_000; sequence++) {
@@ -73,6 +76,10 @@ describe('property: random input sequences', () => {
         const input = randomInput(random, timestamp);
         if (input.kind === 'configChanged') active = CONFIGS[Math.floor(random() * CONFIGS.length)] as Config;
         const { state: next, effects } = step(state, input, active);
+
+        // "Keep current music" (D31): nothing plays while a hold covers this input's time.
+        const time = Math.max(timestamp, state.lastTimestamp ?? timestamp);
+        if (state.hold !== null && (state.hold.until === null || state.hold.until > time)) expect(effects).toEqual([]);
 
         let playing = state.currentProfileId;
         for (const effect of effects) {

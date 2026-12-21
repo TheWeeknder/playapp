@@ -11,6 +11,7 @@ export function initialState(): State {
     focusedProfileId: null,
     candidate: null,
     pausedUntil: null,
+    hold: null,
     lockedSince: null,
     nextDeadline: null,
     lastTimestamp: null,
@@ -35,7 +36,11 @@ export function step(state: State, rawInput: Input, config: Config): StepResult 
 
 function fireDueDeadlines(state: State, now: number, config: Config, effects: Effect[]): State {
   while (state.nextDeadline !== null && state.nextDeadline <= now) {
-    if (state.pausedUntil !== null) {
+    const holdEnd = state.hold?.until ?? null;
+    if (holdEnd !== null && holdEnd === state.nextDeadline) {
+      // "Keep current music" ran out: like a release, as of its end time.
+      state = reevaluate({ ...state, hold: null }, holdEnd, config);
+    } else if (state.pausedUntil !== null && state.pausedUntil === state.nextDeadline) {
       // The manual override ran out: look at what is focused as of the pause end.
       const pauseEnd = state.pausedUntil;
       state = reevaluate({ ...state, pausedUntil: null }, pauseEnd, config);
@@ -55,6 +60,8 @@ function fireDueDeadlines(state: State, now: number, config: Config, effects: Ef
         currentPlaylistId: profile.playlistId,
         candidate: null,
       });
+    } else {
+      break; // nothing is due after all (never expected): don't loop
     }
   }
   return state;
@@ -84,6 +91,16 @@ function applyInput(state: State, input: Input, config: Config): State {
     case 'resumeAuto':
       if (state.pausedUntil === null) return state; // not paused: nothing to resume
       return reevaluate({ ...state, pausedUntil: null }, input.timestamp, config);
+    case 'hold':
+      // "Keep current music" (D31): a new hold replaces the old one. Any pending candidate is dropped.
+      return withDeadline({
+        ...state,
+        hold: { until: input.durationMs === null ? null : input.timestamp + input.durationMs },
+        candidate: null,
+      });
+    case 'release':
+      if (state.hold === null) return state;
+      return reevaluate({ ...state, hold: null }, input.timestamp, config);
     case 'playResult':
       // 'ok' changes nothing, and a late result for an older play is ignored.
       if (input.outcome === 'ok' || input.profileId !== state.currentProfileId) return state;
@@ -159,8 +176,8 @@ function reevaluate(state: State, now: number, config: Config): State {
     return withDeadline(state); // while locked, no dwell starts or changes (updateLock re-checks on unlock)
   }
   const focused = state.focusedProfileId;
-  if (state.pausedUntil !== null || focused === null || focused === state.currentProfileId) {
-    // Paused, unlinked app, or back on the playing profile: no candidate.
+  if (state.pausedUntil !== null || state.hold !== null || focused === null || focused === state.currentProfileId) {
+    // Paused, held, unlinked app, or back on the playing profile: no candidate.
     return withDeadline({ ...state, candidate: null });
   }
   if (state.candidate?.profileId === focused) {
@@ -170,8 +187,12 @@ function reevaluate(state: State, now: number, config: Config): State {
   return withDeadline({ ...state, candidate: { profileId: focused, deadline: now + dwell } });
 }
 
-/** Recompute nextDeadline: the earliest moment something must happen. A locked dwell has none. */
+/**
+ * Recompute nextDeadline: the earliest of the pause end, the hold end and the dwell end.
+ * A locked dwell has none.
+ */
 function withDeadline(state: State): State {
-  const dwellDeadline = state.lockedSince === null ? state.candidate?.deadline : undefined;
-  return { ...state, nextDeadline: state.pausedUntil ?? dwellDeadline ?? null };
+  const dwellDeadline = state.lockedSince === null ? (state.candidate?.deadline ?? null) : null;
+  const deadlines = [state.pausedUntil, state.hold?.until ?? null, dwellDeadline].filter((d): d is number => d !== null);
+  return { ...state, nextDeadline: deadlines.length === 0 ? null : Math.min(...deadlines) };
 }
