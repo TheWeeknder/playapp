@@ -92,12 +92,13 @@ A build check confirmed that every import in `dist/renderer` resolves to a URL t
 | v1 success test after the switch to SQLite (`e099f3d`) | **Passed** |
 | Window security in DevTools: no `require`/`process`, only `invoke` and `onStateChanged`, unknown channel rejected, inline script blocked, navigation blocked | **Passed** |
 | Profile editor: create, apps (recent, running, typed), playlist picker, error messages, typing during an update | **Passed** |
-| Real Spotify: picker lists every playlist, test playback, sign-in from the window | **Passed** |
+| Real Spotify: picker lists every playlist, test playback | **Passed** |
+| Sign-in from the window: signed out, "Signing in…", signed in, tray updates | **Passed** |
 | Timings (every limit) and ignore list in the window | **Passed** |
 | Editing while running (D23): change the playing profile's playlist, delete it, move an app during a wait | **Passed** |
-| `explorer.exe` linked: taskbar, "Show hidden icons" and desktop clicks stay neutral | **Failed**: "Show hidden icons" switched the music to the `explorer.exe` profile. Fixed (see Problems found); re-test pending |
-| Mock mode: whole window | Not run yet |
-| `npm run package`: window opens, `node:sqlite` works | Not run yet |
+| `explorer.exe` linked: taskbar, "Show hidden icons" and desktop clicks stay neutral | **Failed**: "Show hidden icons" switched the music to the `explorer.exe` profile. Fixed (see Problems found); **Passed** on re-test after `55b4982` |
+| Mock mode: whole window | **Passed** |
+| `npm run package`: window opens, `node:sqlite` works | **Passed** |
 
 ## Added after the milestone: Keep current music (D31)
 
