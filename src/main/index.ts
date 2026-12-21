@@ -4,7 +4,7 @@ import { app, safeStorage, shell } from 'electron';
 import { accountView, buildAppState } from './app-state.js';
 import { RecentApps } from './apps/recent-apps.js';
 import { listRunningApps } from './apps/running-apps.js';
-import { loadClientId } from './config/skeleton-config.js';
+import { resolveClientId } from './config/client-id.js';
 import { Switcher } from './core/switcher.js';
 import { ConfigService, coreProfileId } from './data/config-service.js';
 import { ProfileService } from './data/profile-service.js';
@@ -60,8 +60,13 @@ async function main(): Promise<void> {
   const dataDir = app.getPath('userData');
   // .env and skeleton.config.json: the repo root in dev, the userData folder when packaged.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
-  const music = await setupMusic(loadClientId(settingsDir), dataDir);
-  log(`playapp starting (settings from ${settingsDir}, provider: ${music.provider.name})`);
+  const distDir = path.join(app.getAppPath(), 'dist');
+  const clientId = resolveClientId({ packaged: app.isPackaged, repoDir: app.getAppPath(), dataDir, distDir });
+  const music = await setupMusic(clientId?.id ?? null, dataDir);
+  log(
+    `playapp starting (settings from ${settingsDir}, provider: ${music.provider.name}` +
+      `${clientId === null ? '' : `, Client ID: ${clientId.source}`})`,
+  );
 
   // Profiles and settings live in userData/playapp.db (D8), never in the repo.
   // electron.exe in dev, playapp.exe packaged: its tray menu takes focus and must not cancel a dwell.
@@ -80,7 +85,6 @@ async function main(): Promise<void> {
   const config = configService.build();
   log(`profiles: ${config.profiles.length} active`);
 
-  const distDir = path.join(app.getAppPath(), 'dist');
   serveAppProtocol(distDir);
   const settingsWindow = new SettingsWindow(distDir, !app.isPackaged, log);
   app.on('second-instance', () => {
