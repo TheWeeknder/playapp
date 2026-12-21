@@ -37,3 +37,70 @@ h2 {
 .error {
   color: #c33;
 }
+
+h3 {
+  font-size: 15px;
+  margin: 20px 0 6px;
+}
+
+h4 {
+  font-size: 13px;
+  margin: 14px 0 4px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.row input {
+  flex: 1;
+  min-width: 0;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 4px 8px;
+}
+
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: LinkText;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+button.danger {
+  color: #c33;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+}
+
+.list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.list li > :last-child {
+  margin-left: auto;
+}
+
+.badge {
+  font-size: 12px;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  opacity: 0.7;
+}
