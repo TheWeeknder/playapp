@@ -70,7 +70,7 @@ export function buildAppState(input: {
     settings: settingsView(input.settings, input.ignoredApps),
     neutral: {
       builtIn: [...NEUTRAL_APPS].map((key) => BUILT_IN_NAMES[key] ?? key),
-      explorerOverlays: [...NEUTRAL_EXPLORER_TITLES].map((title) => (title === '' ? '(no title)' : title)),
+      explorerOverlays: [...NEUTRAL_EXPLORER_TITLES],
       ownProcess: input.ownProcess,
     },
     account: input.account,

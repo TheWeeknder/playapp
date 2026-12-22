@@ -80,10 +80,14 @@ describe('4. leaving a playing profile needs the full 60 s leave dwell (syntheti
 });
 
 describe('5. neutral windows during a dwell do not cancel or restart it', () => {
-  it('Search, explorer "" and no-focus (UAC) during Code\'s dwell: focus still plays at exactly 10 000 ms (real log)', () => {
+  it('Search and no-focus (UAC) during Code\'s dwell don\'t touch it, but explorer "" (the desktop, D48) restarts it (real log)', () => {
     const upToCodeAgain = searchUacAdminTerminal.slice(0, 5); // ends with Code at 8355, before cmd.exe
-    const { effects } = run(config, [...upToCodeAgain, tick(9_999), tick(10_000)]);
-    expect(effects).toEqual([{ ...play('focus'), at: 10_000 }]);
+    // explorer "" at 6750 dropped Code's dwell; Code again at 8355 starts a new one, due at 18 355.
+    const { effects } = run(config, [...upToCodeAgain, tick(10_000), tick(18_354), tick(18_355)]);
+    expect(effects).toEqual([{ ...play('focus'), at: 18_355 }]);
+    // Without the explorer "" the dwell is untouched: Search and no-focus are neutral.
+    const withoutDesktop = upToCodeAgain.filter((input) => !(input.kind === 'focus' && input.processName === 'explorer.exe'));
+    expect(run(config, [...withoutDesktop, tick(9_999), tick(10_000)]).effects).toEqual([{ ...play('focus'), at: 10_000 }]);
   });
 
   it('TaskbarExtendedUIFlyout during Code\'s dwell: focus still plays at exactly 10 000 ms (real log)', () => {
@@ -115,7 +119,7 @@ describe('5. neutral windows during a dwell do not cancel or restart it', () => 
     const neutrals = [
       focus(100, 'SearchHost.exe', 'Search'),
       none(300),
-      ...['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow'].map((title) =>
+      ...['Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow'].map((title) =>
         focus(400, 'explorer.exe', title),
       ),
     ];
@@ -246,5 +250,44 @@ describe('14. case-insensitive process names in step() (synthetic)', () => {
       tick(10_000),
     ]);
     expect(effects).toEqual([{ ...play('focus'), at: 10_000 }]);
+  });
+});
+
+describe('7. the desktop stops a pending switch and keeps the music (D48)', () => {
+  const desktop = (t: number) => focus(t, 'explorer.exe', '');
+
+  it('a profile is playing; another app flashes for 0.6 s on the way to the desktop: nothing new plays', () => {
+    // The shape of the real log (2026-12-22): msedge.exe for 0.6 s, then the desktop, then a long wait.
+    const playing = startPlaying(config, 'Code.exe');
+    const { state, effects } = run(config, [focus(0, 'ms-teams.exe', '<redacted>'), desktop(601), tick(120_000)], playing);
+    expect(effects).toEqual([]);
+    expect(state.currentProfileId).toBe('focus');
+    expect(state.candidate).toBeNull();
+  });
+
+  it('nothing playing: the desktop drops the enter dwell, and going back starts a new one', () => {
+    const { state, effects } = run(config, [focus(0, 'ms-teams.exe', '<redacted>'), desktop(3_000), tick(30_000)]);
+    expect(effects).toEqual([]);
+    const back = run(config, [focus(30_000, 'ms-teams.exe', '<redacted>'), tick(39_999), tick(40_000)], state);
+    expect(back.effects).toEqual([{ ...play('productivity'), at: 40_000 }]);
+  });
+
+  it('"Program Manager" (the desktop window\'s title) counts too', () => {
+    const { effects } = run(config, [focus(0, 'ms-teams.exe', '<redacted>'), focus(500, 'explorer.exe', 'Program Manager'), tick(30_000)]);
+    expect(effects).toEqual([]);
+  });
+
+  it('with explorer.exe linked, the desktop never plays its profile, not even after a config change', () => {
+    const linked = createConfig({
+      profiles: [...TEST_PROFILES, { id: 'files', playlistId: 'pl-files', apps: ['explorer.exe'] }],
+    });
+    const { state, effects } = run(linked, [desktop(0), tick(30_000)]);
+    expect(effects).toEqual([]);
+    expect(state.focusedApp).toBeNull();
+    const changed = run(linked, [{ kind: 'configChanged', timestamp: 30_000 }, tick(120_000)], state);
+    expect(changed.effects).toEqual([]);
+    // A File Explorer folder window still counts for the profile.
+    const folder = run(linked, [focus(120_000, 'explorer.exe', 'Documents'), tick(130_000)], changed.state);
+    expect(folder.effects).toEqual([{ type: 'play', profileId: 'files', playlistId: 'pl-files', at: 130_000 }]);
   });
 });

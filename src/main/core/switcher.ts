@@ -1,4 +1,4 @@
-import { isNeutral } from './neutral.js';
+import { isDesktop, isNeutral } from './neutral.js';
 import { initialState, step } from './step.js';
 import type { Config, Effect, Hold, Input, PlayOutcome } from './types.js';
 
@@ -74,9 +74,14 @@ export class Switcher {
     return this.state.currentProfileId;
   }
 
-  /** Whether this focus would be ignored, by the current config (for the log only). */
-  isNeutral(processName: string, title: string): boolean {
-    return isNeutral({ kind: 'focus', processName, title, timestamp: this.scheduler.now() }, this.config);
+  /**
+   * How the log marks this focus, by the current config: 'ignored' for a neutral window,
+   * 'desktop' for the desktop (D48), else null. Never the title itself.
+   */
+  focusMark(processName: string, title: string): 'ignored' | 'desktop' | null {
+    const input = { kind: 'focus' as const, processName, title, timestamp: this.scheduler.now() };
+    if (isNeutral(input, this.config)) return 'ignored';
+    return isDesktop(input) ? 'desktop' : null;
   }
 
   /** Profiles or settings changed while running: switch to `config` and apply the D23 rule. */

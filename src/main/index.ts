@@ -171,7 +171,8 @@ async function main(): Promise<void> {
   );
 
   // Focus changes drive the core. Only the process name is logged (marked "(ignored)" for neutral
-  // windows, never with a title), and only when that line changes.
+  // windows or "(desktop)" for the desktop, D48; never with a title), and only when that line changes.
+  const markText = (mark: string | null) => (mark === null ? '' : ` (${mark})`);
   const recentApps = new RecentApps();
   const watcher = new PaymoWatcher();
   let lastApp: string | null | undefined;
@@ -181,7 +182,7 @@ async function main(): Promise<void> {
     const line =
       reading === null
         ? 'focus: (no focused window)'
-        : `focus: ${reading.processName}${switcher.isNeutral(reading.processName, reading.title) ? ' (ignored)' : ''}`;
+        : `focus: ${reading.processName}${markText(switcher.focusMark(reading.processName, reading.title))}`;
     if (line !== lastLine) log(line);
     lastLine = line;
     if (reading !== null && name !== lastApp) recentApps.record(reading.processName, reading.description);

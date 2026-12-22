@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createConfig } from '../../src/main/core/config.js';
-import { isNeutral } from '../../src/main/core/neutral.js';
+import { isDesktop, isNeutral } from '../../src/main/core/neutral.js';
 import { TEST_PROFILES } from './helpers/profiles.js';
 import { run, startPlaying, tick } from './helpers/run.js';
 
@@ -23,7 +23,7 @@ describe('isNeutral', () => {
     },
   );
 
-  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager', 'System tray overflow window.'])(
+  it.each(['Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'System tray overflow window.'])(
     'explorer.exe with title "%s" is neutral',
     (title) => {
       expect(isNeutral(focus('explorer.exe', title), config)).toBe(true);
@@ -94,8 +94,8 @@ describe('linking explorer.exe (File Explorer)', () => {
     expect(linked.profileByApp.get('explorer.exe')).toBe('files');
   });
 
-  it.each(['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Program Manager', 'System tray overflow window.'])(
-    'the taskbar, desktop and overlays (title "%s") stay neutral even when explorer.exe is linked',
+  it.each(['Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'System tray overflow window.'])(
+    'the overlays (title "%s") stay neutral even when explorer.exe is linked',
     (title) => {
       expect(isNeutral(focus('explorer.exe', title), linked)).toBe(true);
     },
@@ -126,5 +126,26 @@ describe('check 8 from the real clicks (2026-12-20), explorer.exe linked to "fil
       playing,
     );
     expect(effects).toEqual([{ type: 'play', profileId: 'files', playlistId: 'pl-files', at: 270_000 }]);
+  });
+});
+
+describe('the desktop (D48)', () => {
+  it.each(['', 'Program Manager'])('explorer.exe with title "%s" is the desktop: not neutral', (title) => {
+    expect(isDesktop(focus('explorer.exe', title))).toBe(true);
+    expect(isDesktop(focus('Explorer.EXE', title))).toBe(true);
+    expect(isNeutral(focus('explorer.exe', title), config)).toBe(false);
+  });
+
+  it('a File Explorer folder, an overlay or another app is not the desktop', () => {
+    for (const title of ['Downloads', 'Task Switching', 'System tray overflow window.']) {
+      expect(isDesktop(focus('explorer.exe', title))).toBe(false);
+    }
+    expect(isDesktop(focus('Code.exe', ''))).toBe(false);
+    expect(isDesktop({ kind: 'none', timestamp: 0 })).toBe(false);
+  });
+
+  it('is ignored like any explorer window when the user puts explorer.exe on the ignore list', () => {
+    const ignoring = createConfig({ profiles: TEST_PROFILES, ignoredApps: ['explorer.exe'] });
+    expect(isNeutral(focus('explorer.exe', ''), ignoring)).toBe(true);
   });
 });

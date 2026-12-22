@@ -1,5 +1,5 @@
 import { appKey } from './config.js';
-import { isNeutral } from './neutral.js';
+import { isDesktop, isNeutral } from './neutral.js';
 import type { Config, Effect, Input, State, StepResult } from './types.js';
 
 /** Nothing playing, nothing focused, no timers. */
@@ -77,6 +77,9 @@ function applyInput(state: State, input: Input, config: Config): State {
       // Neutral windows are otherwise ignored. ('none' is always neutral; the second
       // check only tells TypeScript that `input` is a 'focus' input below.)
       if (isNeutral(input, config) || input.kind === 'none') return next;
+      // The desktop (D48) counts as no app: a pending switch is dropped and the music stays.
+      // focusedApp stays null too, so a config change can't map it to explorer.exe's profile.
+      if (isDesktop(input)) return reevaluate({ ...next, focusedApp: null, focusedProfileId: null }, input.timestamp, config);
       const focusedApp = appKey(input.processName);
       const focusedProfileId = config.profileByApp.get(focusedApp) ?? null;
       return reevaluate({ ...next, focusedApp, focusedProfileId }, input.timestamp, config);
