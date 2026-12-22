@@ -2,7 +2,16 @@
  * The settings window's view logic, as pure functions with no DOM, so Vitest can test them.
  * The main process checks everything again: these only decide what to show.
  */
-import type { AccountView, AppChoice, AppState, PlaylistChoiceView, ProfileView, Request, SettingsView } from '../shared/ipc.js';
+import type {
+  AccountView,
+  AppChoice,
+  AppState,
+  NowPlayingView,
+  PlaylistChoiceView,
+  ProfileView,
+  Request,
+  SettingsView,
+} from '../shared/ipc.js';
 import { SETTINGS_BOUNDS } from '../shared/limits.js';
 
 const key = (processName: string) => processName.toLowerCase();
@@ -333,4 +342,15 @@ export function averageColour(pixels: ArrayLike<number>): { r: number; g: number
   }
   if (weight === 0) return null;
   return { r: Math.round(r / weight), g: Math.round(g / weight), b: Math.round(b / weight) };
+}
+
+/**
+ * The sidebar's Now Playing box (D46): only for a song (playing or paused), and not next to the
+ * big Now playing page, which shows the same player. Empty states stay on the big page.
+ */
+export function miniPlayerShown(
+  tab: 'now' | 'profile' | 'settings',
+  view: NowPlayingView,
+): view is Extract<NowPlayingView, { kind: 'track' }> {
+  return view.kind === 'track' && tab !== 'now';
 }

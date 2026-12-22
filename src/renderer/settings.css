@@ -725,6 +725,109 @@ button.new::before {
   color: #1a1408;
 }
 
+/* The Now Playing box (D46): above Keep current music, on every page but the big player. Both
+   cards sit together at the bottom of the sidebar. */
+.mini {
+  display: grid;
+  gap: 10px;
+  margin: auto 0 0;
+  padding: 12px;
+  background: var(--glass-2);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+}
+
+.mini + .hold {
+  margin-top: 8px;
+}
+
+.mini-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mini-art {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.mini-art img,
+.mini-art .placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.mini-art .placeholder {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--tint) 60%, black), rgb(255 255 255 / 0.04));
+}
+
+.mini-song {
+  display: grid;
+  min-width: 0;
+}
+
+.mini-song strong,
+.mini-song span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-song strong {
+  font: 600 14px/20px var(--display);
+}
+
+.mini-song span {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.mini progress {
+  width: 100%;
+}
+
+.mini-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Spotify's full logo: 70 px is its smallest allowed size. */
+.mini .spotify-logo {
+  width: 70px;
+  margin: 0;
+}
+
+.mini .controls {
+  gap: 6px;
+}
+
+.mini .ctl {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+
+.mini .ctl.play,
+.mini .ctl.pause,
+.mini .ctl.play:disabled:hover,
+.mini .ctl.pause:disabled:hover {
+  width: 36px;
+  height: 36px;
+  font-size: 16px;
+}
+
 /* The equalizer (D42): three bars, moving while music plays. */
 .eq {
   display: inline-flex;

@@ -1,9 +1,10 @@
 import { PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
-import { profileSummary, sortProfiles, statusDot } from '../model.js';
+import { miniPlayerShown, profileSummary, progressAt, sortProfiles, statusDot } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
-import { art, equalizer, errorFor } from './common.js';
+import { art, equalizer, errorFor, spotifyLogo } from './common.js';
 import { holdCard } from './hold.js';
+import { controlRow, type Track } from './now-playing.js';
 
 /** Whether music is moving: the tray says Playing and Spotify isn't paused (D42). */
 export function musicMoving(ui: Ui): boolean {
@@ -13,7 +14,7 @@ export function musicMoving(ui: Ui): boolean {
 
 /**
  * The sidebar (D42): playapp's name and status, Now playing, the profiles as cards with a
- * New profile button, Keep current music, and Settings.
+ * New profile button, the Now Playing box (D46), Keep current music, and Settings.
  */
 export function sidebar(ui: Ui, act: Actions): HTMLElement {
   const moving = musicMoving(ui);
@@ -43,6 +44,7 @@ export function sidebar(ui: Ui, act: Actions): HTMLElement {
       ui.app.playingProfileId === null ? null : equalizer(moving),
     ),
     profileList(ui, act, moving),
+    miniPlayerShown(ui.tab, ui.nowPlaying) ? miniPlayer(ui, ui.nowPlaying, act) : null,
     holdCard(ui, act),
     h(
       'button',
@@ -113,5 +115,36 @@ function createForm(ui: Ui, act: Actions): HTMLElement {
       h('button', { type: 'submit', class: 'primary' }, 'Create'),
       h('button', { type: 'button', class: 'ghost', onclick: () => act.showCreate(false) }, 'Cancel'),
     ),
+  );
+}
+
+/**
+ * The Now Playing box (D46): the song with its cover, a progress bar and the controls, on every
+ * page but the big Now playing page. The cover opens that page. The white Spotify logo goes with
+ * the artwork, at Spotify's 70 px minimum.
+ */
+function miniPlayer(ui: Ui, view: Track, act: Actions): HTMLElement {
+  const artists = view.artists.join(', ');
+  return h(
+    'section',
+    { class: 'mini', 'aria-label': 'Now playing' },
+    h(
+      'div',
+      { class: 'mini-top' },
+      h(
+        'button',
+        { type: 'button', class: 'mini-art', 'aria-label': 'Open Now playing', title: 'Open Now playing', onclick: () => act.showTab('now') },
+        view.art === null ? h('span', { class: 'placeholder', 'aria-hidden': 'true' }) : h('img', { src: view.art, alt: '' }),
+      ),
+      h('div', { class: 'mini-song' }, h('strong', { title: view.name }, view.name), h('span', { title: artists }, artists)),
+    ),
+    h('progress', {
+      'data-key': 'mini-progress',
+      max: Math.max(1, view.durationMs),
+      value: progressAt(view, Date.now()),
+      'aria-label': 'Song progress',
+    }),
+    h('div', { class: 'mini-bottom' }, spotifyLogo(), controlRow(view, act, 'mini')),
+    errorFor(ui, 'player'),
   );
 }

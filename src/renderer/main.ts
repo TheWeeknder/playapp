@@ -52,11 +52,13 @@ function render(): void {
 
 /** Between pushes, the progress bar and time move on their own, without a full render. */
 function tick(): void {
-  if (ui?.tab !== 'now' || nowPlaying.kind !== 'track' || !nowPlaying.isPlaying) return;
+  if (nowPlaying.kind !== 'track' || !nowPlaying.isPlaying) return;
   const elapsed = progressAt(nowPlaying, Date.now());
-  const bar = main.querySelector<HTMLProgressElement>('[data-key="np-progress"]');
+  // The big page's bar and time, or the sidebar box's bar (D46): only one player is on screen.
+  for (const bar of main.querySelectorAll<HTMLProgressElement>('[data-key="np-progress"], [data-key="mini-progress"]')) {
+    bar.value = elapsed;
+  }
   const time = main.querySelector<HTMLElement>('[data-key="np-elapsed"]');
-  if (bar !== null) bar.value = elapsed;
   if (time !== null) time.textContent = clock(elapsed);
 }
 

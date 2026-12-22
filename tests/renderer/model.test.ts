@@ -18,6 +18,7 @@ import {
   clock,
   progressAt,
   averageColour,
+  miniPlayerShown,
   playlistLabel,
   profileSummary,
   renameTo,
@@ -337,5 +338,36 @@ describe('Now Playing helpers (D43)', () => {
     expect(averageColour([255, 255, 255, 0, 10, 20, 30, 255])).toEqual({ r: 10, g: 20, b: 30 });
     expect(averageColour([1, 2, 3, 0])).toBeNull();
     expect(averageColour([])).toBeNull();
+  });
+});
+
+describe('the Now Playing box (D46)', () => {
+  const song = {
+    kind: 'track' as const,
+    name: 'A song',
+    artists: ['Someone'],
+    trackUri: null,
+    playlistUri: null,
+    isPlaying: true,
+    progressMs: 0,
+    durationMs: 1000,
+    readAt: 0,
+    volume: null,
+    can: { previous: true, next: true, pause: true, resume: false },
+    art: null,
+  };
+
+  it('shows a playing or paused song on every page but the big player', () => {
+    for (const tab of ['profile', 'settings'] as const) {
+      expect(miniPlayerShown(tab, song)).toBe(true);
+      expect(miniPlayerShown(tab, { ...song, isPlaying: false })).toBe(true);
+    }
+    expect(miniPlayerShown('now', song)).toBe(false);
+  });
+
+  it('hides when there is no song', () => {
+    expect(miniPlayerShown('profile', { kind: 'nothing' })).toBe(false);
+    expect(miniPlayerShown('profile', { kind: 'other', isPlaying: true })).toBe(false);
+    expect(miniPlayerShown('settings', { kind: 'unavailable', problem: 'signedOut' })).toBe(false);
   });
 });

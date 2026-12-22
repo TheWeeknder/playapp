@@ -4,7 +4,7 @@ import { clock, progressAt } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, spotifyLogo } from './common.js';
 
-type Track = Extract<NowPlayingView, { kind: 'track' }>;
+export type Track = Extract<NowPlayingView, { kind: 'track' }>;
 
 const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]> = {
   mock: ['Mock mode', 'Nothing really plays: there is no Spotify Client ID in .env.'],
@@ -71,13 +71,7 @@ function player(ui: Ui, view: Track, act: Actions): HTMLElement {
       h('progress', { 'data-key': 'np-progress', max: Math.max(1, view.durationMs), value: elapsed, 'aria-label': 'Song progress' }),
       h('span', {}, clock(view.durationMs)),
     ),
-    h(
-      'div',
-      { class: 'controls' },
-      control('previous', 'Previous song', view.can.previous, act),
-      view.isPlaying ? control('pause', 'Pause', view.can.pause, act) : control('play', 'Play', view.can.resume, act),
-      control('next', 'Next song', view.can.next, act),
-    ),
+    controlRow(view, act, 'np'),
     h(
       'label',
       { class: view.volume === null ? 'volume off' : 'volume' },
@@ -106,11 +100,25 @@ function player(ui: Ui, view: Track, act: Actions): HTMLElement {
   );
 }
 
-function control(action: 'previous' | 'next' | 'pause' | 'play', label: string, allowed: boolean, act: Actions): HTMLElement {
+/**
+ * Back, play/pause and next, for the big page (`np`) and the sidebar box (`mini`, D46). The keys
+ * differ per player because patch() restores the focus by data-key.
+ */
+export function controlRow(view: Track, act: Actions, key: 'np' | 'mini'): HTMLElement {
+  return h(
+    'div',
+    { class: 'controls' },
+    control('previous', 'Previous song', view.can.previous, act, key),
+    view.isPlaying ? control('pause', 'Pause', view.can.pause, act, key) : control('play', 'Play', view.can.resume, act, key),
+    control('next', 'Next song', view.can.next, act, key),
+  );
+}
+
+function control(action: 'previous' | 'next' | 'pause' | 'play', label: string, allowed: boolean, act: Actions, key: string): HTMLElement {
   return h('button', {
     type: 'button',
     class: `ctl ${action}`,
-    'data-key': `np-${action === 'pause' ? 'play' : action}`, // play and pause swap in place, keeping the focus
+    'data-key': `${key}-${action === 'pause' ? 'play' : action}`, // play and pause swap in place, keeping the focus
     'aria-label': label,
     title: label,
     disabled: !allowed,
