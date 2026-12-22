@@ -19,6 +19,8 @@ import type { SettingsService } from '../data/settings-service.js';
 import { ValidationError } from '../data/validation.js';
 import type { Covers } from '../music/covers.js';
 import type { FailReason, PlaylistSource, PlayResult } from '../music/music-provider.js';
+import type { PlayerSource } from '../music/spotify/player.js';
+import type { NowPlaying } from '../now-playing.js';
 import { statusFor } from '../play-controller.js';
 import { VALIDATORS } from './validate.js';
 
@@ -33,8 +35,14 @@ export type HandlerDeps = {
   playlists: PlaylistSource;
   /** Playlist covers, in memory only (D41). */
   covers: Pick<Covers, 'remember' | 'dataUrl'>;
-  /** Opens a `spotify:playlist:<id>` URI in the Spotify app. */
-  openPlaylist: (uri: string) => Promise<void>;
+  /** Opens a `spotify:playlist:<id>` or `spotify:track:<id>` URI in the Spotify app. */
+  openInSpotify: (uri: string) => Promise<void>;
+  /** Now Playing (D43). */
+  nowPlaying: Pick<NowPlaying, 'current' | 'soon'>;
+  /** Spotify's player controls; null in mock mode. */
+  player: PlayerSource | null;
+  /** Play was pressed in the window: like the tray's Resume, it clears "Paused by you". */
+  playPressed: () => void;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   testPlayback: (coreProfileId: string, playlistUri: string) => Promise<PlayResult>;
@@ -178,7 +186,32 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       } catch {
         throw new ValidationError('invalid', 'Invalid request: "uri" is not a Spotify playlist.', 'uri');
       }
-      await deps.openPlaylist(spotifyUri);
+      await deps.openInSpotify(spotifyUri);
+      return null;
+    }),
+    'nowplaying:get': handler('nowplaying:get', () => deps.nowPlaying.current()),
+    'nowplaying:open': handler('nowplaying:open', async () => {
+      const view = deps.nowPlaying.current();
+      // Only the song in the last view, whose URI was checked when it was read.
+      if (view.kind !== 'track' || view.trackUri === null) {
+        throw new ValidationError('unavailable', 'No Spotify song is playing.');
+      }
+      await deps.openInSpotify(view.trackUri);
+      return null;
+    }),
+    'player:control': handler('player:control', async ({ action }) => {
+      if (deps.player === null) throw new ValidationError('unavailable', 'Mock mode has no player to control.');
+      const result = await deps.player.control(action);
+      if (!result.ok) throw unavailable(result.reason);
+      if (action === 'play') deps.playPressed();
+      deps.nowPlaying.soon();
+      return null;
+    }),
+    'player:volume': handler('player:volume', async ({ percent }) => {
+      if (deps.player === null) throw new ValidationError('unavailable', 'Mock mode has no player to control.');
+      const result = await deps.player.setVolume(percent);
+      if (!result.ok) throw unavailable(result.reason);
+      deps.nowPlaying.soon();
       return null;
     }),
     'account:sign-in': handler(

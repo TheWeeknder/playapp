@@ -18,7 +18,7 @@ export function apiPath(url: string): string | null {
  * The one way to call the Web API (from Spike B). Adds the bearer token, refreshes once on 401,
  * waits once on a plain 429 (never loops), fails fast on QUOTA_EXCEEDED, and maps failures to
  * readable errors. Counts every request in `calls`.
- * Any 2xx is success. Only GET bodies are parsed (PUT bodies are ignored: pause once returned plain text).
+ * Any 2xx is success. Only GET bodies are parsed (PUT and POST bodies are ignored: pause once returned plain text).
  */
 export class SpotifyApi {
   calls = 0;
@@ -34,7 +34,7 @@ export class SpotifyApi {
     this.log = log;
   }
 
-  async request(method: 'GET' | 'PUT', path: string, body?: unknown): Promise<ApiResponse> {
+  async request(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<ApiResponse> {
     let token = await this.auth.accessToken();
     let refreshed = false;
     let waitedFor429 = false;

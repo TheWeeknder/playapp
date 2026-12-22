@@ -61,6 +61,7 @@ export function buildAppState(input: {
   importNotice: string | null;
   ownProcess: string;
   accent: string | null;
+  playingProfileId: number | null;
 }): AppState {
   return {
     profiles: input.profiles.map(profileView),
@@ -76,5 +77,6 @@ export function buildAppState(input: {
     startup: input.startup,
     importNotice: input.importNotice,
     accent: input.accent,
+    playingProfileId: input.playingProfileId,
   };
 }

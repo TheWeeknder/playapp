@@ -69,6 +69,11 @@ export class Switcher {
     return this.state.hold;
   }
 
+  /** The profile whose playlist was last started, or null (D42). */
+  currentProfileId(): string | null {
+    return this.state.currentProfileId;
+  }
+
   /** Whether this focus would be ignored, by the current config (for the log only). */
   isNeutral(processName: string, title: string): boolean {
     return isNeutral({ kind: 'focus', processName, title, timestamp: this.scheduler.now() }, this.config);

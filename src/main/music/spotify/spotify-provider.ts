@@ -168,16 +168,21 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
   }
 
   private toFailure(error: unknown): Failure {
-    if (error instanceof SignedOutError) return failed('signedOut', error.message);
-    if (error instanceof PremiumRequiredError) {
-      this.premiumRequired = true;
-      return failed('premiumRequired', error.message);
-    }
-    if (error instanceof NotAllowlistedError) return failed('notAllowlisted', error.message);
-    if (error instanceof RestrictedError) return failed('notAllowedNow', error.message);
-    if (error instanceof NoActiveDeviceError) return failed('spotifyNotOpen', error.message);
-    return failed('error', error instanceof Error ? error.message : String(error));
+    const { reason, message } = failureOf(error);
+    if (reason === 'premiumRequired') this.premiumRequired = true;
+    return failed(reason, message);
   }
+}
+
+/** Why a Spotify call failed, as a FailReason and a message for the log. */
+export function failureOf(error: unknown): { reason: FailReason; message: string } {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof SignedOutError) return { reason: 'signedOut', message };
+  if (error instanceof PremiumRequiredError) return { reason: 'premiumRequired', message };
+  if (error instanceof NotAllowlistedError) return { reason: 'notAllowlisted', message };
+  if (error instanceof RestrictedError) return { reason: 'notAllowedNow', message };
+  if (error instanceof NoActiveDeviceError) return { reason: 'spotifyNotOpen', message };
+  return { reason: 'error', message };
 }
 
 function failed(reason: FailReason, message: string): Failure {

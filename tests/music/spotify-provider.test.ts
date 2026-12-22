@@ -3,6 +3,7 @@ import type { Scheduler } from '../../src/main/core/switcher.js';
 import { SpotifyAuth } from '../../src/main/music/spotify/auth.js';
 import { SpotifyApi } from '../../src/main/music/spotify/spotify-fetch.js';
 import { SpotifyProvider } from '../../src/main/music/spotify/spotify-provider.js';
+import { SpotifyPlayer } from '../../src/main/music/spotify/player.js';
 import { MemoryTokenStore, type Tokens } from '../../src/main/music/spotify/tokens.js';
 
 // synthetic: a fake Spotify (no network). Response shapes follow Spike B's real outputs.
@@ -382,5 +383,45 @@ describe('SpotifyProvider: sign out (D33)', () => {
     provider.signedOut();
     expect(await play(provider)).toEqual({ outcome: 'ok' });
     expect(api.calls).toBe(4);
+  });
+});
+
+describe('SpotifyPlayer (D43)', () => {
+  it('sends the documented requests for each control and the volume', async () => {
+    const { api, auth, requests } = setup({
+      'POST /me/player/previous': [noContent],
+      'POST /me/player/next': [noContent],
+      'PUT /me/player/pause': [noContent],
+      'PUT /me/player/play': [noContent],
+      'PUT /me/player/volume?volume_percent=35': [noContent],
+    });
+    const spotify = new SpotifyPlayer(api, auth);
+    for (const action of ['previous', 'next', 'pause', 'play'] as const) {
+      expect(await spotify.control(action)).toEqual({ ok: true, value: null });
+    }
+    expect(await spotify.setVolume(35)).toEqual({ ok: true, value: null });
+    expect(requests).toEqual([
+      'POST /me/player/previous',
+      'POST /me/player/next',
+      'PUT /me/player/pause',
+      'PUT /me/player/play', // no body: resumes, never restarts the playlist
+      'PUT /me/player/volume?volume_percent=35',
+    ]);
+  });
+
+  it('state: the body, or null when nothing is playing (204)', async () => {
+    const { api, auth } = setup({ 'GET /me/player': [player(FOCUS, true), noContent] });
+    const spotify = new SpotifyPlayer(api, auth);
+    expect(await spotify.state()).toMatchObject({ ok: true, value: { is_playing: true } });
+    expect(await spotify.state()).toEqual({ ok: true, value: null });
+  });
+
+  it('maps failures like playback, and makes no call when signed out', async () => {
+    const { api, auth } = setup({ 'POST /me/player/next': [error(403, 'Player command failed: Premium required', 'PREMIUM_REQUIRED')] });
+    expect(await new SpotifyPlayer(api, auth).control('next')).toMatchObject({ ok: false, reason: 'premiumRequired' });
+
+    const signedOut = setup({}, null);
+    expect(await new SpotifyPlayer(signedOut.api, signedOut.auth).control('next')).toMatchObject({ ok: false, reason: 'signedOut' });
+    expect(signedOut.api.calls).toBe(0);
   });
 });

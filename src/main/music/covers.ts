@@ -33,9 +33,23 @@ export function smallestCover(images: unknown): string | null {
   return null;
 }
 
+/**
+ * The album cover for Now Playing (D43): the smallest image at least `minWidth` wide, or else the
+ * largest; only from Spotify's image hosts. Images come largest first.
+ */
+export function artCover(images: unknown, minWidth = 300): string | null {
+  if (!Array.isArray(images)) return null;
+  const usable = images.filter(
+    (i): i is { url: string; width?: unknown } => typeof (i as { url?: unknown } | null)?.url === 'string' && isCoverHost(i.url),
+  );
+  const wide = usable.filter((i) => typeof i.width === 'number' && i.width >= minWidth);
+  return (wide.at(-1) ?? usable[0])?.url ?? null;
+}
+
 export class Covers {
   private urls = new Map<string, string>();
   private cache = new Map<string, Promise<string | null>>();
+  private art: { url: string; result: Promise<string | null> } | null = null;
   private running = 0;
   private readonly waiting: (() => void)[] = [];
   private readonly fetch: typeof fetch;
@@ -61,6 +75,20 @@ export class Covers {
     const result = this.limited(() => this.download(url)).catch(() => null);
     this.cache.set(uri, result);
     return result;
+  }
+
+  /** The current song's album cover as a data: URL. Only the last one is kept (D43). Never throws. */
+  artDataUrl(url: string): Promise<string | null> {
+    if (this.art?.url === url) return this.art.result;
+    const result = isCoverHost(url) ? this.limited(() => this.download(url)).catch(() => null) : Promise.resolve(null);
+    this.art = { url, result };
+    return result;
+  }
+
+  /** After sign-out: forget everything from that account. */
+  clear(): void {
+    this.remember([]);
+    this.art = null;
   }
 
   private async download(url: string): Promise<string | null> {

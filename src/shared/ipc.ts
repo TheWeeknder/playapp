@@ -50,7 +50,48 @@ export type AppState = {
   importNotice: string | null;
   /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
   accent: string | null;
+  /** The profile whose playlist playapp last started, or null (D42: the equalizer and status pill). */
+  playingProfileId: number | null;
 };
+
+/** Why Now Playing has nothing to show (D43). */
+export type NowPlayingProblem =
+  | 'mock'
+  | 'signedOut'
+  | 'premiumRequired'
+  | 'notAllowlisted'
+  | 'notAllowedNow'
+  | 'spotifyNotOpen'
+  | 'error';
+
+/**
+ * What Spotify is playing (D43), pushed to the window while it's open. Song and artist names are
+ * display only: never logged or stored. `art` is the album cover as a data: URL.
+ */
+export type NowPlayingView =
+  | { kind: 'unavailable'; problem: NowPlayingProblem }
+  | { kind: 'nothing' } // no active device, or nothing loaded
+  | { kind: 'other'; isPlaying: boolean } // a podcast, an ad or something unknown
+  | {
+      kind: 'track';
+      name: string;
+      artists: string[];
+      /** spotify:track:<id>, or null for a local file (no Spotify page to open). */
+      trackUri: string | null;
+      /** The playlist it's playing from, normalized, or null (an album, an artist...). */
+      playlistUri: string | null;
+      isPlaying: boolean;
+      progressMs: number;
+      durationMs: number;
+      /** When progressMs was read (Date.now()), so the window can move the bar on its own. */
+      readAt: number;
+      /** 0–100, or null when the device doesn't allow setting it. */
+      volume: number | null;
+      can: { previous: boolean; next: boolean; pause: boolean; resume: boolean };
+      art: string | null;
+    };
+
+export type PlayerAction = 'previous' | 'next' | 'pause' | 'play';
 
 /** An app for the app picker: a process name (never a window title) and its description. */
 export type AppChoice = { processName: string; description: string | null };
@@ -83,6 +124,12 @@ export interface IpcApi {
   'playlists:cover': { request: { uri: string }; response: string | null };
   /** Opens the playlist in the Spotify app (D41). */
   'playlists:open': { request: { uri: string }; response: null };
+  /** The latest Now Playing view; the window also gets each new one as a push (D43). */
+  'nowplaying:get': { request: undefined; response: NowPlayingView };
+  /** Opens the song that's playing in the Spotify app. */
+  'nowplaying:open': { request: undefined; response: null };
+  'player:control': { request: { action: PlayerAction }; response: null };
+  'player:volume': { request: { percent: number }; response: null };
   'account:sign-in': { request: undefined; response: AccountView };
   /** Deletes the saved sign-in on this PC (D33). */
   'account:sign-out': { request: undefined; response: AccountView };
@@ -114,6 +161,10 @@ export const CHANNELS = [
   'playlists:list',
   'playlists:cover',
   'playlists:open',
+  'nowplaying:get',
+  'nowplaying:open',
+  'player:control',
+  'player:volume',
   'account:sign-in',
   'account:sign-out',
   'playback:test',
@@ -130,8 +181,12 @@ void allChannelsListed;
 /** Main -> window push, sent after every change. */
 export const STATE_CHANGED = 'state:changed';
 
+/** Main -> window push of each new Now Playing view (D43). */
+export const NOW_PLAYING_CHANGED = 'nowplaying:changed';
+
 /** `window.playapp` in the settings window. */
 export type PlayappApi = {
   invoke<C extends Channel>(channel: C, request: Request<C>): Promise<Result<Response<C>>>;
   onStateChanged(listener: (state: AppState) => void): void;
+  onNowPlaying(listener: (view: NowPlayingView) => void): void;
 };

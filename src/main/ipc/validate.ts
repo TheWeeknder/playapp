@@ -1,6 +1,6 @@
 import { PLAYLIST_INPUT_MAX, PLAYLIST_NAME_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { HOLD_PRESETS_MIN } from '../../shared/hold.js';
-import type { Channel, Request } from '../../shared/ipc.js';
+import type { Channel, PlayerAction, Request } from '../../shared/ipc.js';
 import { ValidationError } from '../data/validation.js';
 
 /**
@@ -47,6 +47,7 @@ function integer(value: unknown, field: string, min: number, max: number): numbe
   return value;
 }
 
+const PLAYER_ACTIONS: readonly PlayerAction[] = ['previous', 'next', 'pause', 'play'];
 const profileId = (value: unknown) => integer(value, 'profileId', 1, Number.MAX_SAFE_INTEGER);
 const processName = (value: unknown) => string(value, 'processName', PROCESS_NAME_MAX);
 const profileName = (value: unknown) => string(value, 'name', PROFILE_NAME_MAX * 4); // trimmed and limited by the service
@@ -64,6 +65,15 @@ export const VALIDATORS: Validators = {
   'playlists:list': none,
   'playlists:cover': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
   'playlists:open': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
+  'nowplaying:get': none,
+  'nowplaying:open': none,
+  'player:control': (input) => {
+    const { action } = object(input, ['action']);
+    const known = PLAYER_ACTIONS.find((a) => a === action);
+    if (known === undefined) fail(`"action" must be ${PLAYER_ACTIONS.join(', ')}.`, 'action');
+    return { action: known };
+  },
+  'player:volume': (input) => ({ percent: integer(object(input, ['percent']).percent, 'percent', 0, 100) }),
   'account:sign-in': none,
   'account:sign-out': none,
   'hold:stop': none,

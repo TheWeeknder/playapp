@@ -20,9 +20,11 @@ import { Covers } from './music/covers.js';
 import { MockProvider } from './music/mock-provider.js';
 import type { MusicProvider, PlaylistSource } from './music/music-provider.js';
 import { SpotifyAuth } from './music/spotify/auth.js';
+import { SpotifyPlayer, type PlayerSource } from './music/spotify/player.js';
 import { SpotifyApi } from './music/spotify/spotify-fetch.js';
 import { SpotifyProvider } from './music/spotify/spotify-provider.js';
 import { SafeStorageTokenStore } from './music/spotify/token-store.js';
+import { NowPlaying } from './now-playing.js';
 import { PlayController, statusFor } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
 import { Startup } from './startup.js';
@@ -87,7 +89,15 @@ async function main(): Promise<void> {
   log(`profiles: ${config.profiles.length} active`);
 
   serveAppProtocol(distDir);
-  const settingsWindow = new SettingsWindow(distDir, !app.isPackaged, log);
+  const covers = new Covers(fetch); // in memory only (D41)
+  const nowPlaying = new NowPlaying({
+    player: music.player,
+    art: (url) => covers.artDataUrl(url),
+    scheduler: realScheduler,
+    push: (view) => settingsWindow.sendNowPlaying(view),
+    log,
+  });
+  const settingsWindow = new SettingsWindow(distDir, !app.isPackaged, log, (visible) => nowPlaying.setVisible(visible));
   app.on('second-instance', () => {
     log('second copy started: opening settings');
     settingsWindow.open();
@@ -111,6 +121,7 @@ async function main(): Promise<void> {
         importNotice: imported.status === 'failed' ? imported.message : null,
         ownProcess,
         accent: accentColor(systemPreferences.getAccentColor()),
+        playingProfileId: profiles.list().find((p) => coreProfileId(p.id) === switcher.currentProfileId())?.id ?? null,
       }),
   });
   hub = stateHub;
@@ -174,7 +185,6 @@ async function main(): Promise<void> {
     return holdView(switcher.holdState());
   };
 
-  const covers = new Covers(fetch); // in memory only (D41)
   registerIpc(
     createHandlers({
       profiles,
@@ -185,11 +195,21 @@ async function main(): Promise<void> {
       runningApps: (all) => (all ? listRunningApps() : listWindowedApps()),
       playlists: music.provider,
       covers,
-      openPlaylist: (uri) => shell.openExternal(uri),
-      signIn: async () => stateHub.setStatus(await music.signIn()),
+      openInSpotify: (uri) => shell.openExternal(uri),
+      nowPlaying,
+      player: music.player,
+      playPressed: () => {
+        if (player.resume()) switcher.resumeAuto(); // clears "Paused by you", like the tray's Resume
+        log('window: play');
+      },
+      signIn: async () => {
+        stateHub.setStatus(await music.signIn());
+        nowPlaying.soon(0);
+      },
       signOut: async () => {
-        covers.remember([]); // they belong to the account that signed out
+        covers.clear(); // they belong to the account that signed out
         stateHub.setStatus(await music.signOut());
+        nowPlaying.soon(0);
       },
       testPlayback: (profileId, uri) => player.test(profileId, uri),
       holdStart: (minutes) => startHold(minutes, 'window'),
@@ -241,6 +261,8 @@ function holdView(hold: Hold | null): HoldView {
 
 type Music = {
   provider: MusicProvider & PlaylistSource;
+  /** Now Playing and its controls (D43); null in mock mode. */
+  player: PlayerSource | null;
   /** null in mock mode. Only `isSignedIn` is passed on, never tokens. */
   auth: { isSignedIn(): boolean } | null;
   isSigningIn: () => boolean;
@@ -255,6 +277,7 @@ async function setupMusic(clientId: string | null, dataDir: string): Promise<Mus
   if (clientId === null) {
     return {
       provider: new MockProvider(log),
+      player: null,
       auth: null,
       isSigningIn: () => false,
       initialStatus: 'Idle (mock: no Spotify config)',
@@ -278,11 +301,13 @@ async function setupMusic(clientId: string | null, dataDir: string): Promise<Mus
     scheduler: realScheduler,
     log,
   });
-  const provider = new SpotifyProvider(new SpotifyApi(auth, fetch, realScheduler, log), auth, hostname(), log);
+  const api = new SpotifyApi(auth, fetch, realScheduler, log);
+  const provider = new SpotifyProvider(api, auth, hostname(), log);
   let signingIn = false;
 
   return {
     provider,
+    player: new SpotifyPlayer(api, auth),
     auth,
     isSigningIn: () => signingIn,
     initialStatus: auth.isSignedIn() ? 'Idle' : 'Signed out',

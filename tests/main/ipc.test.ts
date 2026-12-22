@@ -10,12 +10,26 @@ import { createHandlers, type HandlerDeps, type Handlers } from '../../src/main/
 import { isTrustedSender, VALIDATORS } from '../../src/main/ipc/validate.js';
 import type { PlaylistSource, PlayResult } from '../../src/main/music/music-provider.js';
 import { ValidationError } from '../../src/main/data/validation.js';
-import { CHANNELS } from '../../src/shared/ipc.js';
+import { CHANNELS, type NowPlayingView } from '../../src/shared/ipc.js';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
 const URI = `spotify:playlist:${ID}`;
 const SECRET = 'SECRET-TOKEN-abc123';
 const COVER = 'https://i.scdn.co/image/synthetic-cover';
+const TRACK_VIEW: NowPlayingView = {
+  kind: 'track',
+  name: 'A song',
+  artists: ['An artist'],
+  trackUri: 'spotify:track:TtTtTtTtTtTtTtTtTtTt22',
+  playlistUri: URI,
+  isPlaying: true,
+  progressMs: 1_000,
+  durationMs: 200_000,
+  readAt: 0,
+  volume: 50,
+  can: { previous: true, next: true, pause: true, resume: false },
+  art: null,
+};
 
 let db: Db;
 let handlers: Handlers;
@@ -33,6 +47,11 @@ let holds: (number | null | 'stop')[];
 let runningAsked: boolean[];
 let remembered: { uri: string; cover: string | null }[][];
 let opened: string[];
+let controls: string[];
+let playPresses: number;
+let soonCalls: number;
+let nowView: NowPlayingView;
+let playerResult: { ok: true; value: null } | { ok: false; reason: 'premiumRequired'; message: string };
 
 beforeEach(() => {
   db = Db.open(':memory:');
@@ -56,6 +75,11 @@ beforeEach(() => {
   runningAsked = [];
   remembered = [];
   opened = [];
+  controls = [];
+  playPresses = 0;
+  soonCalls = 0;
+  nowView = { kind: 'nothing' };
+  playerResult = { ok: true, value: null };
 
   // An auth object that holds real-looking secrets: none of them may ever reach a response.
   const auth = {
@@ -80,6 +104,7 @@ beforeEach(() => {
         importNotice: null,
         ownProcess: 'electron.exe',
         accent: '#0078d4',
+        playingProfileId: null,
       }),
     recentApps: () => recent.list(),
     runningApps: async (all) => {
@@ -91,7 +116,20 @@ beforeEach(() => {
       remember: (playlists) => void remembered.push([...playlists]),
       dataUrl: async (uri) => (uri === URI ? 'data:image/jpeg;base64,AQID' : null),
     },
-    openPlaylist: async (uri) => {
+    nowPlaying: { current: () => nowView, soon: () => void soonCalls++ },
+    player: {
+      state: async () => ({ ok: true, value: null }),
+      control: async (action) => {
+        controls.push(action);
+        return playerResult;
+      },
+      setVolume: async (percent) => {
+        controls.push(`volume ${percent}`);
+        return playerResult;
+      },
+    },
+    playPressed: () => void playPresses++,
+    openInSpotify: async (uri) => {
       opened.push(uri);
     },
     signIn: async () => {
@@ -167,6 +205,12 @@ describe('validators', () => {
     ['playlists:open', { uri: 'x'.repeat(301) }, '"uri" is too long'],
     ['playlists:open', { uri: 'https://evil.example/x' }, 'is not a Spotify playlist'],
     ['playlists:open', { uri: 'spotify:album:AbCdEfGhIjKlMnOpQrSt12' }, 'is not a Spotify playlist'],
+    ['player:control', { action: 'shuffle' }, '"action" must be previous, next, pause, play'],
+    ['player:control', {}, '"action" is missing'],
+    ['player:volume', { percent: 101 }, '"percent" must be a whole number from 0 to 100'],
+    ['player:volume', { percent: 50.5 }, '"percent" must be a whole number'],
+    ['player:volume', { percent: '50' }, '"percent" must be a whole number'],
+    ['nowplaying:get', { x: 1 }, 'this call takes no arguments'],
   ] as const)('%s rejects %j', async (channel, input, message) => {
     const result = await handlers[channel](input);
     expect(result).toMatchObject({ ok: false, error: { code: 'invalid' } });
@@ -277,6 +321,37 @@ describe('handlers', () => {
     expect(opened).toHaveLength(2);
   });
 
+  it('player controls call Spotify and ask Now Playing to refresh soon (D43)', async () => {
+    for (const action of ['previous', 'next', 'pause', 'play'] as const) {
+      await value(handlers['player:control']({ action }));
+    }
+    await value(handlers['player:volume']({ percent: 0 }));
+    expect(controls).toEqual(['previous', 'next', 'pause', 'play', 'volume 0']);
+    expect(soonCalls).toBe(5);
+    expect(playPresses).toBe(1); // only play clears "Paused by you"
+    expect(changes).toBe(0);
+  });
+
+  it('a failed control becomes a readable error, without a refresh', async () => {
+    playerResult = { ok: false, reason: 'premiumRequired', message: 'x' };
+    expect(await handlers['player:control']({ action: 'play' })).toEqual({
+      ok: false,
+      error: { code: 'unavailable', message: 'Playback needs Spotify Premium.' },
+    });
+    expect(playPresses).toBe(0);
+    expect(soonCalls).toBe(0);
+  });
+
+  it('Now Playing: returns the current view, and opens only its song', async () => {
+    expect(await value(handlers['nowplaying:get'](undefined))).toEqual({ kind: 'nothing' });
+    expect((await handlers['nowplaying:open'](undefined)).ok).toBe(false);
+    nowView = { ...TRACK_VIEW, trackUri: null }; // a local file
+    expect((await handlers['nowplaying:open'](undefined)).ok).toBe(false);
+    nowView = TRACK_VIEW;
+    await value(handlers['nowplaying:open'](undefined));
+    expect(opened).toEqual([TRACK_VIEW.trackUri]);
+  });
+
   it('test playback plays the profile playlist and returns the status line (D15)', async () => {
     const p = await value(handlers['profiles:create']({ name: 'Focus' }));
     expect(await handlers['playback:test']({ profileId: p.id })).toMatchObject({
@@ -304,6 +379,7 @@ describe('handlers', () => {
   it('no response on any channel contains a token or the account email', async () => {
     const p = await value(handlers['profiles:create']({ name: 'Focus' }));
     await value(handlers['profiles:set-playlist']({ profileId: p.id, playlist: ID }));
+    nowView = TRACK_VIEW;
     const valid: Record<string, unknown> = {
       'profiles:create': { name: 'Other' },
       'profiles:rename': { profileId: p.id, name: 'Focus 2' },
@@ -317,6 +393,8 @@ describe('handlers', () => {
       'hold:start': { minutes: 60 },
       'startup:set': { on: true },
       'apps:running': { all: true },
+      'player:control': { action: 'next' },
+      'player:volume': { percent: 40 },
       'playlists:cover': { uri: URI },
       'playlists:open': { uri: URI },
       'profiles:delete': { profileId: p.id },

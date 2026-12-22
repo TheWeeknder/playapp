@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { release } from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, nativeTheme, protocol, session } from 'electron';
-import { STATE_CHANGED, type AppState } from '../../shared/ipc.js';
+import { NOW_PLAYING_CHANGED, STATE_CHANGED, type AppState, type NowPlayingView } from '../../shared/ipc.js';
 import { APP_SCHEME, CSP, resolveAppUrl, SETTINGS_URL } from './protocol.js';
 
 /** Must run before the app is ready. */
@@ -47,11 +47,14 @@ export class SettingsWindow {
   private readonly distDir: string;
   private readonly devTools: boolean;
   private readonly log: (message: string) => void;
+  private readonly onVisible: (visible: boolean) => void;
 
-  constructor(distDir: string, devTools: boolean, log: (message: string) => void) {
+  /** `onVisible`: shown or restored (true), minimized, hidden or closed (false). Now Playing asks Spotify only while true (D43). */
+  constructor(distDir: string, devTools: boolean, log: (message: string) => void, onVisible: (visible: boolean) => void = () => {}) {
     this.distDir = distDir;
     this.devTools = devTools;
     this.log = log;
+    this.onVisible = onVisible;
   }
 
   open(): void {
@@ -89,9 +92,14 @@ export class SettingsWindow {
     win.once('ready-to-show', () => win.show());
     const onTheme = () => win.setBackgroundColor(plainBackground());
     if (!MICA) nativeTheme.on('updated', onTheme);
+    win.on('show', () => this.onVisible(true));
+    win.on('restore', () => this.onVisible(true));
+    win.on('minimize', () => this.onVisible(false));
+    win.on('hide', () => this.onVisible(false));
     win.on('closed', () => {
       nativeTheme.off('updated', onTheme);
       this.window = null;
+      this.onVisible(false);
     });
     win.loadURL(SETTINGS_URL).catch((error: unknown) => {
       this.log(`settings window failed to load: ${error instanceof Error ? error.message : 'unknown error'}`);
@@ -105,5 +113,9 @@ export class SettingsWindow {
 
   send(state: AppState): void {
     this.window?.webContents.send(STATE_CHANGED, state);
+  }
+
+  sendNowPlaying(view: NowPlayingView): void {
+    this.window?.webContents.send(NOW_PLAYING_CHANGED, view);
   }
 }
