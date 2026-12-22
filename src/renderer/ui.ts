@@ -35,6 +35,8 @@ export type Ui = {
   runningAll: boolean;
   runningPage: number;
   playlists: Loadable<PlaylistChoiceView[]>;
+  /** Covers as data: URLs by playlist URI, null when none could be loaded (D41). In memory only. */
+  covers: Record<string, string | null>;
   /** The open profile's last test playback: the tray-style status, e.g. "Playing". */
   test: Loadable<string>;
   /** Typed timings, until saved; a missing key shows the current value. */
@@ -59,6 +61,8 @@ export type Actions = {
   loadPlaylists(): void;
   /** Without arguments: the pasted link or URI. */
   setPlaylist(choice?: PlaylistChoiceView): void;
+  /** "Open Spotify": the playlist in the Spotify app (D41). */
+  openPlaylist(uri: string): void;
   testPlayback(): void;
   draftSetting(key: SettingKey, value: string): void;
   saveSettings(): void;

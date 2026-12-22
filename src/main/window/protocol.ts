@@ -13,10 +13,11 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', // only the Spotify logos (D41)
 };
 
-// Only built renderer and shared files; no '%', '\' or other odd characters.
-const ALLOWED_PATH = /^(renderer|shared)\/[A-Za-z0-9_\-/.]+\.(html|js|css)$/;
+// Only built renderer and shared files, and SVG images straight in renderer/; no '%', '\' or other odd characters.
+const ALLOWED_PATH = /^(?:(renderer|shared)\/[A-Za-z0-9_\-/.]+\.(html|js|css)|renderer\/[A-Za-z0-9_-]+\.svg)$/;
 
 /**
  * Maps an app:// URL to a file under `root` (the dist folder), or null when it isn't one of

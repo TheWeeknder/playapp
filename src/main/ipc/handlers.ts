@@ -10,12 +10,14 @@ import type {
   StartupView,
 } from '../../shared/ipc.js';
 import { profileView, settingsView } from '../app-state.js';
+import { normalizePlaylist } from '../config/playlist.js';
 import { appKey } from '../core/config.js';
 import { NEUTRAL_APPS } from '../core/neutral-apps.js';
 import { coreProfileId } from '../data/config-service.js';
 import type { ProfileService } from '../data/profile-service.js';
 import type { SettingsService } from '../data/settings-service.js';
 import { ValidationError } from '../data/validation.js';
+import type { Covers } from '../music/covers.js';
 import type { FailReason, PlaylistSource, PlayResult } from '../music/music-provider.js';
 import { statusFor } from '../play-controller.js';
 import { VALIDATORS } from './validate.js';
@@ -29,6 +31,10 @@ export type HandlerDeps = {
   recentApps: () => AppChoice[];
   runningApps: (all: boolean) => Promise<string[]>;
   playlists: PlaylistSource;
+  /** Playlist covers, in memory only (D41). */
+  covers: Pick<Covers, 'remember' | 'dataUrl'>;
+  /** Opens a `spotify:playlist:<id>` URI in the Spotify app. */
+  openPlaylist: (uri: string) => Promise<void>;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   testPlayback: (coreProfileId: string, playlistUri: string) => Promise<PlayResult>;
@@ -160,7 +166,20 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       if (!result.ok) throw unavailable(result.reason);
       // Refresh the cached names of linked playlists (display only, never logged).
       if (profiles.refreshPlaylistNames(result.playlists) > 0) deps.changed();
-      return result.playlists;
+      deps.covers.remember(result.playlists);
+      // The window gets only whether there's a cover, never its URL.
+      return result.playlists.map(({ uri, name, trackCount, cover }) => ({ uri, name, trackCount, hasCover: cover !== null }));
+    }),
+    'playlists:cover': handler('playlists:cover', ({ uri }) => deps.covers.dataUrl(uri)),
+    'playlists:open': handler('playlists:open', async ({ uri }) => {
+      let spotifyUri: string;
+      try {
+        spotifyUri = normalizePlaylist(uri); // only ever spotify:playlist:<22-character id>
+      } catch {
+        throw new ValidationError('invalid', 'Invalid request: "uri" is not a Spotify playlist.', 'uri');
+      }
+      await deps.openPlaylist(spotifyUri);
+      return null;
     }),
     'account:sign-in': handler(
       'account:sign-in',

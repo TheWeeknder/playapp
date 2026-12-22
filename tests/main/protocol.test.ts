@@ -17,6 +17,10 @@ describe('resolveAppUrl', () => {
     });
     expect(resolveAppUrl('app://settings/renderer/settings.css', root)?.mime).toBe('text/css; charset=utf-8');
     expect(resolveAppUrl('app://settings/shared/ipc.js', root)?.file).toBe(path.join(root, 'shared', 'ipc.js'));
+    expect(resolveAppUrl('app://settings/renderer/spotify-logo-black.svg', root)).toEqual({
+      file: path.join(root, 'renderer', 'spotify-logo-black.svg'),
+      mime: 'image/svg+xml',
+    });
   });
 
   it('sees the path after URL parsing has removed dot segments', () => {
@@ -39,6 +43,9 @@ describe('resolveAppUrl', () => {
     ['a TypeScript file', 'app://settings/renderer/main.ts'],
     ['a JSON file', 'app://settings/shared/data.json'],
     ['a source map', 'app://settings/renderer/main.js.map'],
+    ['an SVG in shared', 'app://settings/shared/logo.svg'],
+    ['an SVG in a subfolder', 'app://settings/renderer/views/logo.svg'],
+    ['a PNG', 'app://settings/renderer/logo.png'],
     ['a query', `${SETTINGS_URL}?x=1`],
     ['a fragment', `${SETTINGS_URL}#top`],
     ['a folder', 'app://settings/renderer/'],

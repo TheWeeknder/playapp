@@ -16,6 +16,7 @@ import { PaymoWatcher } from './focus/paymo-watcher.js';
 import { createHandlers } from './ipc/handlers.js';
 import { registerIpc } from './ipc/register.js';
 import { log, logToFile } from './log.js';
+import { Covers } from './music/covers.js';
 import { MockProvider } from './music/mock-provider.js';
 import type { MusicProvider, PlaylistSource } from './music/music-provider.js';
 import { SpotifyAuth } from './music/spotify/auth.js';
@@ -173,6 +174,7 @@ async function main(): Promise<void> {
     return holdView(switcher.holdState());
   };
 
+  const covers = new Covers(fetch); // in memory only (D41)
   registerIpc(
     createHandlers({
       profiles,
@@ -182,8 +184,13 @@ async function main(): Promise<void> {
       recentApps: () => recentApps.list(),
       runningApps: (all) => (all ? listRunningApps() : listWindowedApps()),
       playlists: music.provider,
+      covers,
+      openPlaylist: (uri) => shell.openExternal(uri),
       signIn: async () => stateHub.setStatus(await music.signIn()),
-      signOut: async () => stateHub.setStatus(await music.signOut()),
+      signOut: async () => {
+        covers.remember([]); // they belong to the account that signed out
+        stateHub.setStatus(await music.signOut());
+      },
       testPlayback: (profileId, uri) => player.test(profileId, uri),
       holdStart: (minutes) => startHold(minutes, 'window'),
       holdStop: () => letSwitchAgain('window: let playapp switch again'),

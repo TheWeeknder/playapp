@@ -271,6 +271,36 @@ input[type="checkbox"] {
   margin-left: auto;
 }
 
+/* Playlist covers (D41): whole and uncropped, with Spotify's 4px corners. */
+.cover {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--subtle);
+}
+
+/* Spotify's logo: 80px wide (their minimum is 70px), with clear space of half the icon's height. */
+.spotify-logo {
+  display: block;
+  padding: 11px 0;
+}
+
+.spotify-logo img {
+  display: block;
+  width: 80px;
+  height: auto;
+}
+
+/* A name with a note under it, taking the free space in a list row. */
+.grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 /* Running apps, a page at a time (D39). */
 .pager {
   justify-content: flex-end;

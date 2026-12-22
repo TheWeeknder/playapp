@@ -1,4 +1,5 @@
 import { normalizePlaylist } from '../../config/playlist.js';
+import { smallestCover } from '../covers.js';
 import type {
   FailReason,
   MusicProvider,
@@ -186,7 +187,13 @@ function failed(reason: FailReason, message: string): Failure {
 /** One playlist item, or null for a missing (null) entry or one without a usable uri and name. */
 function toChoice(item: unknown): PlaylistChoice | null {
   if (typeof item !== 'object' || item === null) return null;
-  const p = item as { uri?: unknown; name?: unknown; items?: { total?: unknown }; tracks?: { total?: unknown } };
+  const p = item as {
+    uri?: unknown;
+    name?: unknown;
+    images?: unknown;
+    items?: { total?: unknown };
+    tracks?: { total?: unknown };
+  };
   if (typeof p.uri !== 'string' || typeof p.name !== 'string' || p.name.trim() === '') return null;
   let uri: string;
   try {
@@ -196,5 +203,5 @@ function toChoice(item: unknown): PlaylistChoice | null {
   }
   // `tracks` is deprecated in favour of `items` (Spike B); either may be missing.
   const total = p.items?.total ?? p.tracks?.total;
-  return { uri, name: p.name, trackCount: typeof total === 'number' ? total : null };
+  return { uri, name: p.name, trackCount: typeof total === 'number' ? total : null, cover: smallestCover(p.images) };
 }

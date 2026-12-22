@@ -109,6 +109,11 @@ export function filterPlaylists(playlists: readonly PlaylistChoiceView[], query:
   return q === '' ? [...playlists] : playlists.filter((p) => p.name.toLowerCase().includes(q));
 }
 
+/** A real Spotify playlist (mock ones have no page to open). */
+export function isSpotifyPlaylist(uri: string): boolean {
+  return /^spotify:playlist:[A-Za-z0-9]{22}$/.test(uri);
+}
+
 export function trackCountText(count: number | null): string {
   return count === null ? '' : plural(count, 'track');
 }

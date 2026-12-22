@@ -288,9 +288,9 @@ describe('SpotifyProvider.listPlaylists', () => {
     expect(await provider.listPlaylists()).toEqual({
       ok: true,
       playlists: [
-        { uri: `spotify:playlist:${A}`, name: 'One', trackCount: 3 },
-        { uri: `spotify:playlist:${B}`, name: 'Two', trackCount: null },
-        { uri: `spotify:playlist:${C}`, name: 'Three', trackCount: 0 },
+        { uri: `spotify:playlist:${A}`, name: 'One', trackCount: 3, cover: null },
+        { uri: `spotify:playlist:${B}`, name: 'Two', trackCount: null, cover: null },
+        { uri: `spotify:playlist:${C}`, name: 'Three', trackCount: 0, cover: null },
       ],
     });
     expect(api.calls).toBe(2);
@@ -302,6 +302,25 @@ describe('SpotifyProvider.listPlaylists', () => {
       'GET /me/playlists?limit=50': [page([{ uri: `spotify:playlist:${A}`, name: 'Old', tracks: { total: 7 } }], null)],
     });
     expect(await provider.listPlaylists()).toMatchObject({ playlists: [{ trackCount: 7 }] });
+  });
+
+  it('takes the smallest cover on a Spotify image host, or none (D41)', async () => {
+    const images = (...urls: string[]) => urls.map((url, i) => ({ url, height: 640 >> i, width: 640 >> i }));
+    const { provider } = setup({
+      'GET /me/playlists?limit=50': [
+        page(
+          [
+            { ...pl(A, 'One'), images: images('https://i.scdn.co/image/big', 'https://i.scdn.co/image/small') },
+            { ...pl(B, 'Two'), images: images('https://evil.example/x') },
+            { ...pl(C, 'Three'), images: null },
+          ],
+          null,
+        ),
+      ],
+    });
+    expect(await provider.listPlaylists()).toMatchObject({
+      playlists: [{ cover: 'https://i.scdn.co/image/small' }, { cover: null }, { cover: null }],
+    });
   });
 
   it('never follows a next link to another host', async () => {

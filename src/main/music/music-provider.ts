@@ -12,8 +12,11 @@ export type PlayResult =
   | { outcome: 'overridden' } // the user's own music is playing or paused: nothing was sent
   | { outcome: 'failed'; reason: FailReason; message: string };
 
-/** A playlist the user can pick in the settings window. `name` is display only: never log it. */
-export type PlaylistChoice = { uri: string; name: string; trackCount: number | null };
+/**
+ * A playlist the user can pick in the settings window. `name` is display only: never log it.
+ * `cover` is a temporary Spotify image URL (D41): it stays in the main process, never stored or logged.
+ */
+export type PlaylistChoice = { uri: string; name: string; trackCount: number | null; cover: string | null };
 
 export type PlaylistListResult =
   | { ok: true; playlists: PlaylistChoice[] }

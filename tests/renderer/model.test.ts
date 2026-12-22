@@ -12,6 +12,7 @@ import {
   filterPlaylists,
   pageOf,
   inactiveReason,
+  isSpotifyPlaylist,
   playlistLabel,
   profileSummary,
   renameTo,
@@ -87,8 +88,8 @@ describe('app picker', () => {
 
 describe('playlist picker', () => {
   const playlists = [
-    { uri: 'mock:focus', name: 'Deep Focus', trackCount: 1 },
-    { uri: 'mock:chill', name: 'Chill', trackCount: null },
+    { uri: 'mock:focus', name: 'Deep Focus', trackCount: 1, hasCover: false },
+    { uri: 'mock:chill', name: 'Chill', trackCount: null, hasCover: false },
   ];
 
   it('filters by name, ignoring case and spaces', () => {
@@ -258,5 +259,14 @@ describe('pageOf (D39)', () => {
 
   it('an empty list is one empty page', () => {
     expect(pageOf([], 3)).toEqual({ items: [], page: 0, pages: 1 });
+  });
+});
+
+describe('isSpotifyPlaylist (D41)', () => {
+  it('is true only for spotify:playlist:<22-character id>', () => {
+    expect(isSpotifyPlaylist('spotify:playlist:AbCdEfGhIjKlMnOpQrSt12')).toBe(true);
+    for (const uri of ['mock:focus', 'spotify:album:AbCdEfGhIjKlMnOpQrSt12', 'spotify:playlist:short', '']) {
+      expect(isSpotifyPlaylist(uri)).toBe(false);
+    }
   });
 });

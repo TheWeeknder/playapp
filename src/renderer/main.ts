@@ -1,4 +1,4 @@
-import type { AppState, Channel, Request, Response, Result } from '../shared/ipc.js';
+import type { AppState, Channel, PlaylistChoiceView, Request, Response, Result } from '../shared/ipc.js';
 import { h, patch } from './dom.js';
 import { renameTo, selectedAfterChange, settingsChange } from './model.js';
 import type { Actions, Drafts, Loadable, Scope, Ui } from './ui.js';
@@ -81,6 +81,7 @@ function receive(app: AppState): void {
       runningAll: false,
       runningPage: 0,
       playlists: idle,
+      covers: {},
       test: idle,
       settingDrafts: {},
       settingErrors: {},
@@ -135,6 +136,30 @@ async function load<T>(fetch: () => Promise<Result<T>>, store: (value: Loadable<
 }
 
 const selectedId = (): number | null => ui?.selectedId ?? null;
+
+let coverRound = 0;
+let renderTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Many covers arrive close together: one render for all that came within 50 ms. */
+function renderSoon(): void {
+  if (renderTimer !== null) return;
+  renderTimer = setTimeout(() => {
+    renderTimer = null;
+    render();
+  }, 50);
+}
+
+/** Asks for each cover; the main process downloads at most 4 at a time (D41). */
+function loadCovers(playlists: PlaylistChoiceView[], round: number): void {
+  for (const p of playlists) {
+    if (!p.hasCover) continue;
+    void invoke('playlists:cover', { uri: p.uri }).then((result) => {
+      if (ui === null || round !== coverRound) return;
+      ui.covers[p.uri] = result.ok ? result.value : null;
+      renderSoon();
+    });
+  }
+}
 
 const actions: Actions = {
   showTab(tab) {
@@ -221,12 +246,19 @@ const actions: Actions = {
     render();
   },
   loadPlaylists() {
+    if (ui) ui.covers = {};
+    const round = ++coverRound; // covers still coming from an earlier list are dropped
     void load(
       () => invoke('playlists:list', undefined),
       (value) => {
-        if (ui) ui.playlists = value;
+        if (ui === null) return;
+        ui.playlists = value;
+        if (value.status === 'ready') loadCovers(value.value, round);
       },
     );
+  },
+  async openPlaylist(uri) {
+    await change('playlist', 'playlists:open', { uri });
   },
   async setPlaylist(choice) {
     const profileId = selectedId();

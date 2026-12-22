@@ -55,7 +55,8 @@ export type AppState = {
 /** An app for the app picker: a process name (never a window title) and its description. */
 export type AppChoice = { processName: string; description: string | null };
 
-export type PlaylistChoiceView = { uri: string; name: string; trackCount: number | null };
+/** `hasCover`: the window can ask `playlists:cover` for it; the cover URL itself never leaves main (D41). */
+export type PlaylistChoiceView = { uri: string; name: string; trackCount: number | null; hasCover: boolean };
 
 export interface IpcApi {
   'state:get': { request: undefined; response: AppState };
@@ -78,6 +79,10 @@ export interface IpcApi {
   /** all: every process in the session; otherwise only apps with a window (D39). */
   'apps:running': { request: { all: boolean }; response: AppChoice[] };
   'playlists:list': { request: undefined; response: PlaylistChoiceView[] };
+  /** The cover of a playlist from the last list, as a data: URL, or null (D41). */
+  'playlists:cover': { request: { uri: string }; response: string | null };
+  /** Opens the playlist in the Spotify app (D41). */
+  'playlists:open': { request: { uri: string }; response: null };
   'account:sign-in': { request: undefined; response: AccountView };
   /** Deletes the saved sign-in on this PC (D33). */
   'account:sign-out': { request: undefined; response: AccountView };
@@ -107,6 +112,8 @@ export const CHANNELS = [
   'apps:recent',
   'apps:running',
   'playlists:list',
+  'playlists:cover',
+  'playlists:open',
   'account:sign-in',
   'account:sign-out',
   'playback:test',

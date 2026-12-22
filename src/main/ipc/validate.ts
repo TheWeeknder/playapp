@@ -62,6 +62,8 @@ export const VALIDATORS: Validators = {
     return { all };
   },
   'playlists:list': none,
+  'playlists:cover': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
+  'playlists:open': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
   'account:sign-in': none,
   'account:sign-out': none,
   'hold:stop': none,

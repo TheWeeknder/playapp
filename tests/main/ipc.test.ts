@@ -15,6 +15,7 @@ import { CHANNELS } from '../../src/shared/ipc.js';
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
 const URI = `spotify:playlist:${ID}`;
 const SECRET = 'SECRET-TOKEN-abc123';
+const COVER = 'https://i.scdn.co/image/synthetic-cover';
 
 let db: Db;
 let handlers: Handlers;
@@ -30,6 +31,8 @@ let startupOn: boolean | 'unavailable';
 let testResult: PlayResult;
 let holds: (number | null | 'stop')[];
 let runningAsked: boolean[];
+let remembered: { uri: string; cover: string | null }[][];
+let opened: string[];
 
 beforeEach(() => {
   db = Db.open(':memory:');
@@ -47,10 +50,12 @@ beforeEach(() => {
   mock = false;
   signOuts = 0;
   startupOn = false;
-  playlistResult = { ok: true, playlists: [{ uri: URI, name: 'Deep work', trackCount: 3 }] };
+  playlistResult = { ok: true, playlists: [{ uri: URI, name: 'Deep work', trackCount: 3, cover: COVER }] };
   testResult = { outcome: 'ok' };
   holds = [];
   runningAsked = [];
+  remembered = [];
+  opened = [];
 
   // An auth object that holds real-looking secrets: none of them may ever reach a response.
   const auth = {
@@ -82,6 +87,13 @@ beforeEach(() => {
       return ['Code.exe', 'ShellHost.exe', 'Slack.exe', 'Electron.exe'];
     },
     playlists: { listPlaylists: async () => playlistResult },
+    covers: {
+      remember: (playlists) => void remembered.push([...playlists]),
+      dataUrl: async (uri) => (uri === URI ? 'data:image/jpeg;base64,AQID' : null),
+    },
+    openPlaylist: async (uri) => {
+      opened.push(uri);
+    },
     signIn: async () => {
       signedIn = true;
     },
@@ -150,6 +162,11 @@ describe('validators', () => {
     ['settings:update', { enterDwellSec: '10' }, '"enterDwellSec" must be a whole number'],
     ['settings:update', { enterDwellMs: 10_000 }, 'unknown field "enterDwellMs"'],
     ['state:get', { sneaky: true }, 'this call takes no arguments'],
+    ['playlists:cover', {}, '"uri" is missing'],
+    ['playlists:cover', { uri: 5 }, '"uri" must be text'],
+    ['playlists:open', { uri: 'x'.repeat(301) }, '"uri" is too long'],
+    ['playlists:open', { uri: 'https://evil.example/x' }, 'is not a Spotify playlist'],
+    ['playlists:open', { uri: 'spotify:album:AbCdEfGhIjKlMnOpQrSt12' }, 'is not a Spotify playlist'],
   ] as const)('%s rejects %j', async (channel, input, message) => {
     const result = await handlers[channel](input);
     expect(result).toMatchObject({ ok: false, error: { code: 'invalid' } });
@@ -231,7 +248,8 @@ describe('handlers', () => {
     const p = await value(handlers['profiles:create']({ name: 'Focus' }));
     await value(handlers['profiles:set-playlist']({ profileId: p.id, playlist: ID, name: 'Old name' }));
     changes = 0;
-    expect(await value(handlers['playlists:list'](undefined))).toEqual([{ uri: URI, name: 'Deep work', trackCount: 3 }]);
+    expect(await value(handlers['playlists:list'](undefined))).toEqual([{ uri: URI, name: 'Deep work', trackCount: 3, hasCover: true }]);
+    expect(remembered).toEqual([[{ uri: URI, name: 'Deep work', trackCount: 3, cover: COVER }]]);
     expect(changes).toBe(1);
     const state = await value(handlers['state:get'](undefined));
     expect(state.profiles[0]?.playlist?.name).toBe('Deep work');
@@ -243,6 +261,20 @@ describe('handlers', () => {
       ok: false,
       error: { code: 'unavailable', message: 'Sign in to Spotify first.' },
     });
+  });
+
+  it('returns a cover as a data: URL, or null (D41)', async () => {
+    expect(await value(handlers['playlists:cover']({ uri: URI }))).toBe('data:image/jpeg;base64,AQID');
+    expect(await value(handlers['playlists:cover']({ uri: 'mock:focus' }))).toBeNull();
+    expect(changes).toBe(0);
+  });
+
+  it('opens only spotify:playlist:<id> in the Spotify app (D41)', async () => {
+    await value(handlers['playlists:open']({ uri: URI }));
+    await value(handlers['playlists:open']({ uri: `https://open.spotify.com/playlist/${ID}?si=x` }));
+    expect(opened).toEqual([URI, URI]);
+    expect((await handlers['playlists:open']({ uri: 'mock:focus' })).ok).toBe(false);
+    expect(opened).toHaveLength(2);
   });
 
   it('test playback plays the profile playlist and returns the status line (D15)', async () => {
@@ -285,6 +317,8 @@ describe('handlers', () => {
       'hold:start': { minutes: 60 },
       'startup:set': { on: true },
       'apps:running': { all: true },
+      'playlists:cover': { uri: URI },
+      'playlists:open': { uri: URI },
       'profiles:delete': { profileId: p.id },
     };
     const responses: unknown[] = [];
@@ -294,6 +328,7 @@ describe('handlers', () => {
     const text = JSON.stringify(responses);
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain('someone@example.com');
+    expect(text).not.toContain(COVER); // cover URLs stay in the main process (D41)
     expect(responses.every((r) => (r as { ok: boolean }).ok)).toBe(true);
   });
 });

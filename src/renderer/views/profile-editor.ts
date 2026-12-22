@@ -7,6 +7,7 @@ import {
   candidateNote,
   filterPlaylists,
   inactiveReason,
+  isSpotifyPlaylist,
   pageOf,
   playlistLabel,
   trackCountText,
@@ -203,6 +204,26 @@ function testResult(ui: Ui): HTMLElement | null {
   return null;
 }
 
+/** A cover, unaltered and uncropped (Spotify's design guidelines), or an empty square until it's there. */
+function cover(dataUrl: string | null | undefined): HTMLElement {
+  return typeof dataUrl === 'string'
+    ? h('img', { class: 'cover', src: dataUrl, alt: '' })
+    : h('span', { class: 'cover', 'aria-hidden': 'true' });
+}
+
+/**
+ * Spotify's full logo, credited above its covers (D41): unaltered, at least 70px wide, black on
+ * light backgrounds and white on dark ones, as Spotify's design guidelines ask.
+ */
+function spotifyLogo(): HTMLElement {
+  return h(
+    'picture',
+    { class: 'spotify-logo' },
+    h('source', { srcset: 'spotify-logo-white.svg', media: '(prefers-color-scheme: dark)' }),
+    h('img', { src: 'spotify-logo-black.svg', alt: 'Spotify' }),
+  );
+}
+
 function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const list = ui.playlists;
   if (list.status === 'idle') {
@@ -221,6 +242,7 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
   return h(
     'div',
     {},
+    spotifyLogo(),
     h(
       'div',
       { class: 'row' },
@@ -243,8 +265,16 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
             h(
               'li',
               {},
-              h('span', {}, p.name),
-              h('span', { class: 'muted' }, trackCountText(p.trackCount)),
+              cover(ui.covers[p.uri]),
+              h('span', { class: 'grow' }, h('span', {}, p.name), h('span', { class: 'muted' }, trackCountText(p.trackCount))),
+              // Spotify asks that covers link back to the playlist (D41); mock playlists have none.
+              isSpotifyPlaylist(p.uri)
+                ? h(
+                    'button',
+                    { type: 'button', class: 'link', 'aria-label': `Open ${p.name} in Spotify`, onclick: () => act.openPlaylist(p.uri) },
+                    'Open Spotify',
+                  )
+                : null,
               p.uri === profile.playlist?.uri
                 ? h('span', { class: 'muted' }, 'Current')
                 : h('button', { type: 'button', onclick: () => act.setPlaylist(p) }, 'Use'),
