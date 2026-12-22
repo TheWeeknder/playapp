@@ -46,7 +46,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 - **Now playing:** to open the window, click the tray icon (or right-click it and choose **Open playapp**). Its main page shows the song that is playing, with its album cover, back, play/pause, next and volume. **Open Spotify** opens the song in Spotify. A moving green bar next to a profile means its playlist is playing. A small player at the bottom left shows the song on every other page.
 - **Switching between profiles:** if one profile's music is already playing, playapp waits about a minute before switching, so quick glances at other apps don't change the music. You can change both waits in **Settings**. Going to the desktop cancels a switch that hasn't happened yet; the music keeps playing.
-- **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu, or press play in the playapp window.
+- **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, press **Resume switching** at the bottom left of the playapp window (or choose it in the tray menu), or press play in the window.
 - **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the bottom left of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
 - **Notifications:** playapp pops up a notification in the corner of the screen when it changes the playlist, when it can't, and when it pauses switching because you changed the music in Spotify yourself (and again when that pause is over). Click one to open playapp. To turn them off, untick **Show a notification when playapp switches or pauses** in **Settings**.
 - **Window glass:** in **Settings**, choose how see-through playapp is: **Clear**, **Balanced** or **Solid**.
@@ -64,7 +64,7 @@ The tray menu's first line shows what playapp is doing.
 | "Spotify not open" or "Open the Spotify app on this PC" | Start the Spotify desktop app on this PC, then try again. |
 | "Premium required" | Playback needs Spotify Premium. |
 | "Signed out" | Sign in again in **Settings**. Spotify asks for this about every 6 months. |
-| "Paused by you" | You changed the music yourself. playapp waits 5 minutes, or choose **Resume auto-switching** in the tray menu, or press play in the playapp window. |
+| "Paused by you" | You changed the music yourself. playapp waits 5 minutes, or press **Resume switching** at the bottom left of the playapp window (or in the tray menu), or press play in the window. |
 | The music doesn't change | Check the app is in a profile and the profile isn't marked "inactive". Also check that **Keep current music** isn't on. |
 
 If you need help, the details are in a log file. To find it, type `%APPDATA%\playapp` into the address bar of File Explorer and open `playapp.log`. It names the apps you switch to, but never window titles or your Spotify sign-in.
