@@ -32,6 +32,6 @@ export interface PlaylistSource {
 /** Something that can start a playlist. The core never talks to it directly; index.ts does. */
 export interface MusicProvider {
   readonly name: string;
-  /** `force` skips the manual-override check once (after "Resume auto-switching"). */
+  /** `force` skips the manual-override check once (after "Resume switching"). */
   play(playlistUri: string, options: { force: boolean }): Promise<PlayResult>;
 }

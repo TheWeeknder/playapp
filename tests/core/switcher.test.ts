@@ -176,6 +176,18 @@ describe('Switcher: the manual-override pause running out (D49)', () => {
     expect(over).toEqual([310_000]);
   });
 
+  it('pausedUntil() tells when the pause ends, and null when not paused (D50)', () => {
+    const { scheduler, switcher } = setupWithPause();
+    expect(switcher.pausedUntil()).toBeNull();
+    switcher.playResult('focus', 'overridden');
+    expect(switcher.pausedUntil()).toBe(310_000);
+    switcher.resumeAuto();
+    expect(switcher.pausedUntil()).toBeNull();
+    switcher.manualOverride(); // paused again, until 310 000
+    scheduler.advanceBy(300_000);
+    expect(switcher.pausedUntil()).toBeNull();
+  });
+
   it('is not reported when the user resumes, or when a second override restarts the pause', () => {
     const { scheduler, switcher, over } = setupWithPause();
     switcher.playResult('focus', 'overridden');

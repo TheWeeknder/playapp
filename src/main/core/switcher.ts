@@ -75,6 +75,11 @@ export class Switcher {
     return this.state.hold;
   }
 
+  /** When the manual-override pause ends (scheduler time), or null when not paused (D50). */
+  pausedUntil(): number | null {
+    return this.state.pausedUntil;
+  }
+
   /** The profile whose playlist was last started, or null (D42). */
   currentProfileId(): string | null {
     return this.state.currentProfileId;

@@ -45,6 +45,8 @@ export type AppState = {
   trayStatus: string;
   /** "Keep current music" (D31). */
   hold: HoldView;
+  /** When the "Paused by you" pause ends (ms since 1970), or null when not paused (D50). */
+  pausedUntil: number | null;
   startup: StartupView;
   /** "Show a notification when playapp switches or pauses" (D45, D49). */
   notifications: boolean;

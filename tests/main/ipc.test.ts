@@ -108,6 +108,7 @@ beforeEach(() => {
         account: account(),
         trayStatus: 'Idle',
         hold: { on: false },
+        pausedUntil: null,
         startup: { available: true, on: startupOn === true },
         notifications: notify.isOn(),
         glass: glass.get(),

@@ -128,6 +128,7 @@ async function main(): Promise<void> {
         account: accountView(music.auth, music.isSigningIn()),
         trayStatus,
         hold: holdView(switcher.holdState()),
+        pausedUntil: switcher.pausedUntil(),
         startup: startup.view(),
         notifications: notifySetting.isOn(),
         glass: glassSetting.get(),
@@ -154,6 +155,7 @@ async function main(): Promise<void> {
   const onPauseOver = () => {
     log('pause: off (timer)');
     player.pauseOver();
+    stateHub.publish(); // the window drops its "Switching paused" card (D50)
     notifier.pauseOver();
   };
   const switcher = new Switcher(
@@ -216,7 +218,10 @@ async function main(): Promise<void> {
     releasingByUser = true;
     const released = switcher.release();
     releasingByUser = false;
-    if (resumed) switcher.resumeAuto();
+    if (resumed) {
+      switcher.resumeAuto();
+      stateHub.publish(); // after the core resumed, so the window drops its paused card (D50)
+    }
     log(`${source}${resumed || released ? '' : ' (nothing to resume)'}`);
     if (released) log('hold: off (by you)');
     return holdView(switcher.holdState());
@@ -237,7 +242,10 @@ async function main(): Promise<void> {
       nowPlaying,
       player: music.player,
       playPressed: () => {
-        if (player.resume()) switcher.resumeAuto(); // clears "Paused by you", like the tray's Resume
+        if (player.resume()) {
+          switcher.resumeAuto(); // clears "Paused by you", like the tray's Resume
+          stateHub.publish();
+        }
         log('window: play');
       },
       signIn: async () => {

@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
-import { HOLD_CHOICES, HOLD_NAME, holdChoiceLabel, type HoldMinutes, RELEASE_LABEL } from '../../shared/hold.js';
+import { HOLD_CHOICES, HOLD_NAME, holdChoiceLabel, type HoldMinutes, RELEASE_LABEL, RESUME_LABEL } from '../../shared/hold.js';
 
 export type TrayActions = {
   onOpenSettings: () => void;
   onSignIn: () => void;
   /** "Keep current music" with a timer, or until turned off (null). */
   onHold: (minutes: HoldMinutes) => void;
-  /** "Resume auto-switching" / "Let playapp switch again": ends the hold and the override pause. */
+  /** "Resume switching" / "Let playapp switch again": ends the hold and the override pause. */
   onResume: () => void;
   onQuit: () => void;
 };
@@ -40,7 +40,7 @@ export function createTray(actions: TrayActions): AppTray {
               click: () => actions.onHold(minutes),
             })),
           },
-          { label: 'Resume auto-switching', click: actions.onResume },
+          { label: RESUME_LABEL, click: actions.onResume },
         ]
       : [{ label: RELEASE_LABEL, click: actions.onResume }];
 

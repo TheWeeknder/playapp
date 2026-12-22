@@ -168,7 +168,7 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
       const playing = player.is_playing === true;
       if (context === uri && playing) return { outcome: 'ok' }; // already playing: sending play would restart it
 
-      // Only after playapp's first successful play, and not right after "Resume auto-switching".
+      // Only after playapp's first successful play, and not right after "Resume switching".
       const checkOverride = !force && this.lastStarted !== null;
       if (checkOverride && (!playing || context !== this.lastStarted)) return { outcome: 'overridden' };
 

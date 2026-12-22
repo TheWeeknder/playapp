@@ -57,6 +57,7 @@ export function buildAppState(input: {
   account: AccountView;
   trayStatus: string;
   hold: HoldView;
+  pausedUntil: number | null;
   startup: StartupView;
   notifications: boolean;
   glass: GlassLevel;
@@ -76,6 +77,7 @@ export function buildAppState(input: {
     account: input.account,
     trayStatus: input.trayStatus,
     hold: input.hold,
+    pausedUntil: input.pausedUntil,
     startup: input.startup,
     notifications: input.notifications,
     glass: input.glass,

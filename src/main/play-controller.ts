@@ -40,7 +40,7 @@ export class PlayController {
     return this.chain;
   }
 
-  /** "Resume auto-switching": only after an override. The next play then skips the override check. */
+  /** "Resume switching": only after an override. The next play then skips the override check. */
   resume(): boolean {
     if (!this.overridden) return false;
     this.overridden = false;
