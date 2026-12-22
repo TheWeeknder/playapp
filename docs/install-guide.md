@@ -19,9 +19,12 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 ## 3. Install
 
-1. Run **`playapp Setup 0.5.1.exe`**.
-2. Windows may say **"Windows protected your PC"**. This is because the installer isn't signed with a publisher certificate, which is normal for small personal apps. Click **More info**, then **Run anyway**.
-3. It installs straight away for your Windows account only, with no admin rights needed. It adds a desktop and Start menu shortcut, then starts playapp.
+1. When you download **`playapp Setup 0.5.1.exe`**, your browser may say it "isn't commonly downloaded" and to make sure you trust it. New, unsigned files always get this warning. Keep the file only if it came from the person who gave you playapp:
+   - **Microsoft Edge:** in the downloads list, point at the file, click **⋯**, then **Keep**. If asked again, click **Show more**, then **Keep anyway**.
+   - **Google Chrome:** in the downloads list, click the file, then **Keep** (or **Download suspicious file**).
+2. Run **`playapp Setup 0.5.1.exe`**.
+3. Windows may say **"Windows protected your PC"**. This is because the installer isn't signed with a publisher certificate, which is normal for small personal apps. Click **More info**, then **Run anyway**.
+4. It installs straight away for your Windows account only, with no admin rights needed. It adds a desktop and Start menu shortcut, then starts playapp.
 
 ## 4. First use
 
