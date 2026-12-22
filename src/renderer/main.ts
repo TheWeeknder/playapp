@@ -430,6 +430,9 @@ const actions: Actions = {
   async setStartup(on) {
     await change('startup', 'startup:set', { on });
   },
+  async setNotifications(on) {
+    await change('notifications', 'notifications:set', { on });
+  },
   async startHold(minutes) {
     await change('hold', 'hold:start', { minutes });
   },

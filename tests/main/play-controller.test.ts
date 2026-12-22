@@ -184,3 +184,25 @@ describe('MockProvider.listPlaylists', () => {
     expect(mock.played).toEqual([]);
   });
 });
+
+describe('PlayController onPlayed (D45)', () => {
+  it('runs after each automatic play with its result, but not after a test play', async () => {
+    const played: [string, PlayResult][] = [];
+    const { provider } = scripted([{ outcome: 'ok' }, { outcome: 'ok' }, { outcome: 'overridden' }]);
+    const controller = new PlayController(
+      provider,
+      () => {},
+      () => {},
+      () => {},
+      (id) => id,
+      (id, result) => played.push([id, result]),
+    );
+    await controller.handle(effect);
+    await controller.test('focus', 'test');
+    await controller.handle(effect);
+    expect(played).toEqual([
+      ['focus', { outcome: 'ok' }],
+      ['focus', { outcome: 'overridden' }],
+    ]);
+  });
+});

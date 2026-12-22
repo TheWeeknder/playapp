@@ -10,6 +10,7 @@ import { createHandlers, type HandlerDeps, type Handlers } from '../../src/main/
 import { isTrustedSender, VALIDATORS } from '../../src/main/ipc/validate.js';
 import type { PlaylistSource, PlayResult } from '../../src/main/music/music-provider.js';
 import { ValidationError } from '../../src/main/data/validation.js';
+import { NotifySetting } from '../../src/main/switch-notifier.js';
 import { CHANNELS, type NowPlayingView } from '../../src/shared/ipc.js';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
@@ -42,6 +43,7 @@ let signingIn: boolean;
 let mock: boolean;
 let signOuts: number;
 let startupOn: boolean | 'unavailable';
+let notify: NotifySetting;
 let testResult: PlayResult;
 let holds: (number | null | 'stop')[];
 let runningAsked: boolean[];
@@ -57,6 +59,7 @@ let playerResult: { ok: true; value: null } | { ok: false; reason: 'premiumRequi
 beforeEach(() => {
   db = Db.open(':memory:');
   const store = createSqliteStore(db);
+  notify = new NotifySetting(store.meta);
   const config = new ConfigService(store, 'electron.exe');
   const profiles = new ProfileService(store, config, 'electron.exe');
   const settings = new SettingsService(store, config, 'electron.exe');
@@ -103,6 +106,7 @@ beforeEach(() => {
         trayStatus: 'Idle',
         hold: { on: false },
         startup: { available: true, on: startupOn === true },
+        notifications: notify.isOn(),
         importNotice: null,
         ownProcess: 'electron.exe',
         accent: '#0078d4',
@@ -162,6 +166,7 @@ beforeEach(() => {
       startupOn = on;
       return { available: true, on };
     },
+    setNotifications: (on) => notify.set(on),
     ownProcess: 'electron.exe',
     changed: () => changes++,
     log: (line) => logs.push(line),
@@ -401,6 +406,7 @@ describe('handlers', () => {
       'playback:test': { profileId: p.id },
       'hold:start': { minutes: 60 },
       'startup:set': { on: true },
+      'notifications:set': { on: false },
       'apps:running': { all: true },
       'player:control': { action: 'next' },
       'player:volume': { percent: 40 },
@@ -492,5 +498,22 @@ describe('start with Windows over IPC (D34)', () => {
       error: { code: 'unavailable', message: 'Only in the packaged app.' },
     });
     expect(changes).toBe(0);
+  });
+});
+
+describe('switch notifications over IPC (D45)', () => {
+  it('accepts only { on: true | false }', () => {
+    expect(VALIDATORS['notifications:set']({ on: false })).toEqual({ on: false });
+    for (const on of ['false', 0, null, undefined]) expect(() => VALIDATORS['notifications:set']({ on })).toThrow(/"on"/);
+    expect(() => VALIDATORS['notifications:set']({ on: true, extra: 1 })).toThrow(/unknown field/);
+  });
+
+  it('is on at first, and turning it off is saved and shown in the state', async () => {
+    expect((await value(handlers['state:get'](undefined))).notifications).toBe(true);
+    expect(await value(handlers['notifications:set']({ on: false }))).toBe(false);
+    expect((await value(handlers['state:get'](undefined))).notifications).toBe(false);
+    expect(notify.isOn()).toBe(false);
+    expect(await value(handlers['notifications:set']({ on: true }))).toBe(true);
+    expect(changes).toBe(2);
   });
 });

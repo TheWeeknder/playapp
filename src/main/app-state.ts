@@ -58,6 +58,7 @@ export function buildAppState(input: {
   trayStatus: string;
   hold: HoldView;
   startup: StartupView;
+  notifications: boolean;
   importNotice: string | null;
   ownProcess: string;
   accent: string | null;
@@ -75,6 +76,7 @@ export function buildAppState(input: {
     trayStatus: input.trayStatus,
     hold: input.hold,
     startup: input.startup,
+    notifications: input.notifications,
     importNotice: input.importNotice,
     accent: input.accent,
     playingProfileId: input.playingProfileId,

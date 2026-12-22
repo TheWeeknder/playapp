@@ -46,6 +46,8 @@ export type AppState = {
   /** "Keep current music" (D31). */
   hold: HoldView;
   startup: StartupView;
+  /** "Show a notification when the playlist changes" (D45). */
+  notifications: boolean;
   /** Set when the one-time skeleton.config.json import failed: the reason, for the user. */
   importNotice: string | null;
   /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
@@ -140,6 +142,8 @@ export interface IpcApi {
   /** "Let playapp switch again": ends the hold and the manual-override pause. */
   'hold:stop': { request: undefined; response: HoldView };
   'startup:set': { request: { on: boolean }; response: StartupView };
+  /** Turns the switch notifications on or off (D45). */
+  'notifications:set': { request: { on: boolean }; response: boolean };
 }
 
 export type Channel = keyof IpcApi;
@@ -174,6 +178,7 @@ export const CHANNELS = [
   'hold:start',
   'hold:stop',
   'startup:set',
+  'notifications:set',
 ] as const satisfies readonly Channel[];
 
 // Compile-time check that CHANNELS lists every channel of IpcApi.

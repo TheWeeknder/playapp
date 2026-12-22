@@ -4,7 +4,7 @@ import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS 
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, muted, nonNull } from './common.js';
 
-/** The Spotify account, start with Windows, timings and the ignore list: one card each (D42). */
+/** The Spotify account, start with Windows, notifications, timings and the ignore list: one card each (D42). */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
   const card = (children: HTMLElement[]) => h('section', { class: 'card' }, ...children);
   return h(
@@ -13,6 +13,7 @@ export function settingsPage(ui: Ui, act: Actions): HTMLElement {
     h('h1', {}, 'Settings'),
     card(account(ui, act)),
     card(startup(ui, act)),
+    card(notifications(ui, act)),
     card(timings(ui, act)),
     card(ignoreList(ui, act)),
   );
@@ -139,5 +140,23 @@ function account(ui: Ui, act: Actions): HTMLElement[] {
     ),
     ...(view.mode === 'spotify' ? [muted(OTHER_ACCOUNT_NOTE)] : []),
     ...nonNull(errorFor(ui, 'account')),
+  ];
+}
+
+function notifications(ui: Ui, act: Actions): HTMLElement[] {
+  return [
+    h('h2', {}, 'Notifications'),
+    h('p', { class: 'lede' }, 'playapp can tell you when it changes the music.'),
+    h(
+      'label',
+      { class: 'row' },
+      h('input', {
+        type: 'checkbox',
+        checked: ui.app.notifications,
+        onchange: (event: Event) => act.setNotifications(event.target instanceof HTMLInputElement && event.target.checked),
+      }),
+      h('span', {}, 'Show a notification when the playlist changes'),
+    ),
+    ...nonNull(errorFor(ui, 'notifications')),
   ];
 }

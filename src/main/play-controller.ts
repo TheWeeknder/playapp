@@ -15,6 +15,7 @@ export class PlayController {
   private readonly onStatus: (text: string) => void;
   private readonly log: (message: string) => void;
   private readonly nameOf: (profileId: string) => string;
+  private readonly onPlayed: (profileId: string, result: PlayResult) => void;
 
   constructor(
     provider: MusicProvider,
@@ -22,12 +23,15 @@ export class PlayController {
     onStatus: (text: string) => void,
     log: (message: string) => void,
     nameOf: (profileId: string) => string = (profileId) => profileId,
+    /** After each automatic play (not a test play): the switch notification (D45). */
+    onPlayed: (profileId: string, result: PlayResult) => void = () => {},
   ) {
     this.provider = provider;
     this.report = report;
     this.onStatus = onStatus;
     this.log = log;
     this.nameOf = nameOf;
+    this.onPlayed = onPlayed;
   }
 
   /** Queue a play effect. The returned promise settles when this play has finished. */
@@ -90,6 +94,7 @@ export class PlayController {
     this.log(`play ${effect.profileId}: ${result.outcome}${detail}`);
     this.report(effect.profileId, result.outcome);
     this.onStatus(statusFor(this.nameOf(effect.profileId), result));
+    this.onPlayed(effect.profileId, result);
   }
 }
 

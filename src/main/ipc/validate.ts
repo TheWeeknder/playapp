@@ -23,6 +23,13 @@ function none(input: unknown): undefined {
   return undefined;
 }
 
+/** `{ on: true | false }`, for the startup and notification switches. */
+function onOff(input: unknown): { on: boolean } {
+  const { on } = object(input, ['on']);
+  if (typeof on !== 'boolean') fail('"on" must be true or false.', 'on');
+  return { on };
+}
+
 /** A plain object with exactly the allowed keys (the required ones must be present). */
 function object(input: unknown, required: string[], optional: string[] = []): Record<string, unknown> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) fail('expected an object.');
@@ -78,11 +85,8 @@ export const VALIDATORS: Validators = {
   'account:sign-in': none,
   'account:sign-out': none,
   'hold:stop': none,
-  'startup:set': (input) => {
-    const { on } = object(input, ['on']);
-    if (typeof on !== 'boolean') fail('"on" must be true or false.', 'on');
-    return { on };
-  },
+  'notifications:set': onOff,
+  'startup:set': onOff,
   'hold:start': (input) => {
     const { minutes } = object(input, ['minutes']);
     if (minutes === null) return { minutes };

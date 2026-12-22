@@ -1,6 +1,6 @@
 import { hostname } from 'node:os';
 import path from 'node:path';
-import { app, safeStorage, shell, systemPreferences } from 'electron';
+import { app, nativeImage, Notification, safeStorage, shell, systemPreferences } from 'electron';
 import { accentColor, accountView, buildAppState } from './app-state.js';
 import { RecentApps } from './apps/recent-apps.js';
 import { listRunningApps, listWindowedApps } from './apps/running-apps.js';
@@ -30,6 +30,7 @@ import { PlayController, statusFor } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
 import { Startup } from './startup.js';
 import { StateHub } from './state-hub.js';
+import { NotifySetting, SwitchNotifier, type Notice } from './switch-notifier.js';
 import { createTray, type AppTray } from './tray/tray.js';
 import { clockTime, holdText, type HoldMinutes, type HoldView } from '../shared/hold.js';
 import type { Hold } from './core/types.js';
@@ -38,6 +39,8 @@ import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/se
 // Kept at module level so the tray icon isn't garbage-collected.
 let tray: AppTray | undefined;
 let hub: StateHub | undefined;
+// The last notification, so its click still opens playapp after the toast has moved to the notification centre.
+let lastNotice: Notification | undefined;
 
 logToFile(app.getPath('userData'));
 
@@ -62,6 +65,9 @@ if (!app.requestSingleInstanceLock()) {
 
 async function main(): Promise<void> {
   const dataDir = app.getPath('userData');
+  // Windows shows toasts only for an app ID that a Start menu shortcut carries (D45): the installer's,
+  // the electron-builder appId. `npm start` borrows it, so its toasts show only where playapp is installed.
+  app.setAppUserModelId('dev.playapp.app');
   // .env and skeleton.config.json: the repo root in dev, the userData folder when packaged.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const distDir = path.join(app.getAppPath(), 'dist');
@@ -108,6 +114,7 @@ async function main(): Promise<void> {
     willLaunch: () => app.getLoginItemSettings().executableWillLaunchAtLogin,
     set: (openAtLogin) => app.setLoginItemSettings({ openAtLogin }),
   });
+  const notifySetting = new NotifySetting(store.meta); // D45, on unless turned off
   const stateHub = new StateHub(music.initialStatus, {
     tray: (text) => tray?.setStatus(text),
     window: () => (settingsWindow.isOpen() ? settingsWindow : null),
@@ -120,6 +127,7 @@ async function main(): Promise<void> {
         trayStatus,
         hold: holdView(switcher.holdState()),
         startup: startup.view(),
+        notifications: notifySetting.isOn(),
         importNotice: imported.status === 'failed' ? imported.message : null,
         ownProcess,
         accent: accentColor(systemPreferences.getAccentColor()),
@@ -141,12 +149,22 @@ async function main(): Promise<void> {
   };
   const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect), onHoldChanged);
   configService.onChange((next) => switcher.updateConfig(next)); // edits take effect live (D23)
+  const profileFor = (profileId: string) => profiles.list().find((p) => coreProfileId(p.id) === profileId);
+  const notifier = new SwitchNotifier({
+    isOn: () => notifySetting.isOn(),
+    show: (notice) => showNotice(notice, () => settingsWindow.open()),
+    log,
+  });
   const player = new PlayController(
     music.provider,
     (profileId, outcome) => switcher.playResult(profileId, outcome),
     (text) => stateHub.setStatus(text),
     log,
-    (profileId) => profiles.list().find((p) => coreProfileId(p.id) === profileId)?.name ?? 'profile',
+    (profileId) => profileFor(profileId)?.name ?? 'profile',
+    (profileId, result) => {
+      const profile = profileFor(profileId);
+      notifier.played(result, { name: profile?.name ?? 'profile', playlistName: profile?.playlist?.name ?? null });
+    },
   );
 
   // Focus changes drive the core. Only the process name is logged (marked "(ignored)" for neutral
@@ -223,6 +241,10 @@ async function main(): Promise<void> {
         log(`start with Windows: ${view.on ? 'on' : 'off'}`);
         return view;
       },
+      setNotifications: (on) => {
+        log(`notifications: ${on ? 'on' : 'off'}`);
+        return notifySetting.set(on);
+      },
       ownProcess,
       changed: () => stateHub.publish(),
       log,
@@ -257,6 +279,15 @@ async function main(): Promise<void> {
     log('no profiles yet: opening settings');
     settingsWindow.open();
   }
+}
+
+/** A Windows notification with the playapp icon (D45); a click on it runs `onClick`. */
+function showNotice(notice: Notice, onClick: () => void): void {
+  if (!Notification.isSupported()) return;
+  const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'assets', 'icon.ico'));
+  lastNotice = new Notification({ title: notice.title, body: notice.body, icon });
+  lastNotice.on('click', onClick);
+  lastNotice.show();
 }
 
 function holdView(hold: Hold | null): HoldView {
