@@ -13,9 +13,19 @@ const PROBLEMS: Record<FailReason, string> = {
   error: 'Details are in playapp.log.',
 };
 
-/** The notification for an automatic play, or null when there is nothing to say ("Paused by you"). */
-export function switchNotice(result: PlayResult, profile: { name: string; playlistName: string | null }): Notice | null {
-  if (result.outcome === 'overridden') return null;
+/** The notification for an automatic play. 'overridden' paused switching for `pauseMinutes` (D49). */
+export function switchNotice(
+  result: PlayResult,
+  profile: { name: string; playlistName: string | null },
+  pauseMinutes: number,
+): Notice {
+  if (result.outcome === 'overridden') {
+    const minutes = `${pauseMinutes} minute${pauseMinutes === 1 ? '' : 's'}`;
+    return {
+      title: 'Switching paused',
+      body: `You changed or paused the music in Spotify, so playapp won't switch playlists for ${minutes}.`,
+    };
+  }
   if (result.outcome === 'failed') return { title: "The playlist didn't start", body: PROBLEMS[result.reason] };
   return {
     title: `Now playing: ${profile.playlistName ?? `${profile.name}'s playlist`}`,
@@ -23,16 +33,23 @@ export function switchNotice(result: PlayResult, profile: { name: string; playli
   };
 }
 
+/** The manual-override pause ran out by itself (D49). */
+export function pauseOverNotice(): Notice {
+  return { title: 'Switching again', body: 'playapp will follow your apps again.' };
+}
+
 type NotifierDeps = {
   isOn: () => boolean;
+  /** The manual-override pause length, in minutes. */
+  pauseMinutes: () => number;
   show: (notice: Notice) => void;
   log: (message: string) => void;
 };
 
 /**
- * Shows a notification after each automatic play (D45), while the setting is on. The same
- * problem shows once in a row, until a play works, so a closed Spotify doesn't pop up on every
- * app switch. Logs only the kind of notification.
+ * Shows a notification after each automatic play (D45) and when the manual-override pause runs
+ * out (D49), while the setting is on. The same problem shows once in a row, until a play works,
+ * so a closed Spotify doesn't pop up on every app switch. Logs only the kind of notification.
  */
 export class SwitchNotifier {
   private lastProblem: FailReason | null = null;
@@ -46,16 +63,23 @@ export class SwitchNotifier {
     const problem = result.outcome === 'failed' ? result.reason : null;
     const repeated = problem !== null && problem === this.lastProblem;
     if (result.outcome !== 'overridden') this.lastProblem = problem;
-    const notice = switchNotice(result, profile);
-    if (notice === null || repeated || !this.deps.isOn()) return;
-    this.deps.show(notice);
-    this.deps.log(problem === null ? 'notify: switch' : `notify: problem (${problem})`);
+    if (repeated || !this.deps.isOn()) return;
+    this.deps.show(switchNotice(result, profile, this.deps.pauseMinutes()));
+    if (result.outcome === 'overridden') this.deps.log('notify: paused');
+    else this.deps.log(problem === null ? 'notify: switch' : `notify: problem (${problem})`);
+  }
+
+  /** The manual-override pause ran out by itself (not a Resume by the user). */
+  pauseOver(): void {
+    if (!this.deps.isOn()) return;
+    this.deps.show(pauseOverNotice());
+    this.deps.log('notify: switching again');
   }
 }
 
 const KEY = 'notifySwitches';
 
-/** "Show a notification when the playlist changes": on unless turned off, kept in the meta table. */
+/** "Show a notification when playapp switches or pauses": on unless turned off, kept in the meta table. */
 export class NotifySetting {
   private readonly meta: MetaRepository;
 

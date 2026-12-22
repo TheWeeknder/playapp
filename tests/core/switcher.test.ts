@@ -151,6 +151,41 @@ describe('Switcher: keep current music (D31)', () => {
   });
 });
 
+describe('Switcher: the manual-override pause running out (D49)', () => {
+  function setupWithPause() {
+    const scheduler = new FakeScheduler();
+    const over: number[] = [];
+    const switcher = new Switcher(
+      config,
+      scheduler,
+      () => {},
+      () => {},
+      () => over.push(scheduler.now()),
+    );
+    switcher.focus('Code.exe', '<redacted>');
+    scheduler.advanceBy(10_000); // focus plays at 10 000
+    return { scheduler, switcher, over };
+  }
+
+  it('is reported once, when the pause timer runs out', () => {
+    const { scheduler, switcher, over } = setupWithPause();
+    switcher.playResult('focus', 'overridden'); // paused until 310 000
+    scheduler.advanceBy(299_999);
+    expect(over).toEqual([]);
+    scheduler.advanceBy(600_000);
+    expect(over).toEqual([310_000]);
+  });
+
+  it('is not reported when the user resumes, or when a second override restarts the pause', () => {
+    const { scheduler, switcher, over } = setupWithPause();
+    switcher.playResult('focus', 'overridden');
+    switcher.manualOverride(); // restarts the pause: still paused
+    switcher.resumeAuto();
+    scheduler.advanceBy(600_000);
+    expect(over).toEqual([]);
+  });
+});
+
 describe('Switcher.focusMark (log only)', () => {
   it('marks neutral windows and the desktop, by the current config, ignore list included', () => {
     const { switcher } = setup();

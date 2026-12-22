@@ -157,7 +157,7 @@ function notifications(ui: Ui, act: Actions): HTMLElement[] {
         checked: ui.app.notifications,
         onchange: (event: Event) => act.setNotifications(event.target instanceof HTMLInputElement && event.target.checked),
       }),
-      h('span', {}, 'Show a notification when the playlist changes'),
+      h('span', {}, 'Show a notification when playapp switches or pauses'),
     ),
     ...nonNull(errorFor(ui, 'notifications')),
   ];

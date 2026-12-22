@@ -150,11 +150,24 @@ async function main(): Promise<void> {
     tray?.setHold(holdText(holdView(hold), clockTime));
     stateHub.publish();
   };
-  const switcher = new Switcher(config, realScheduler, (effect) => void player.handle(effect), onHoldChanged);
+  // The manual-override pause ran out by itself (D49).
+  const onPauseOver = () => {
+    log('pause: off (timer)');
+    player.pauseOver();
+    notifier.pauseOver();
+  };
+  const switcher = new Switcher(
+    config,
+    realScheduler,
+    (effect) => void player.handle(effect),
+    onHoldChanged,
+    onPauseOver,
+  );
   configService.onChange((next) => switcher.updateConfig(next)); // edits take effect live (D23)
   const profileFor = (profileId: string) => profiles.list().find((p) => coreProfileId(p.id) === profileId);
   const notifier = new SwitchNotifier({
     isOn: () => notifySetting.isOn(),
+    pauseMinutes: () => settings.get().manualOverrideMs / 60_000,
     show: (notice) => showNotice(notice, () => settingsWindow.open()),
     log,
   });

@@ -11,30 +11,40 @@ function setup(on = true) {
   const shown: Notice[] = [];
   const logs: string[] = [];
   let isOn = on;
-  const notifier = new SwitchNotifier({ isOn: () => isOn, show: (n) => shown.push(n), log: (l) => logs.push(l) });
-  return { notifier, shown, logs, turn: (value: boolean) => (isOn = value) };
+  let minutes = 5;
+  const notifier = new SwitchNotifier({
+    isOn: () => isOn,
+    pauseMinutes: () => minutes,
+    show: (n) => shown.push(n),
+    log: (l) => logs.push(l),
+  });
+  return { notifier, shown, logs, turn: (value: boolean) => (isOn = value), setMinutes: (value: number) => (minutes = value) };
 }
 
 describe('switchNotice (D45)', () => {
   it('names the playlist and the profile after a switch', () => {
-    expect(switchNotice(OK, profile)).toEqual({ title: 'Now playing: Sample focus mix', body: 'For your Deep work apps' });
+    expect(switchNotice(OK, profile, 5)).toEqual({ title: 'Now playing: Sample focus mix', body: 'For your Deep work apps' });
   });
 
   it("uses the profile's name when the playlist name isn't known (a pasted link)", () => {
-    expect(switchNotice(OK, { name: 'Gaming', playlistName: null })?.title).toBe("Now playing: Gaming's playlist");
+    expect(switchNotice(OK, { name: 'Gaming', playlistName: null }, 5).title).toBe("Now playing: Gaming's playlist");
   });
 
-  it('says nothing when the user picked the music ("Paused by you")', () => {
-    expect(switchNotice({ outcome: 'overridden' }, profile)).toBeNull();
+  it('says switching is paused, and for how long, when the user picked the music (D49)', () => {
+    expect(switchNotice({ outcome: 'overridden' }, profile, 5)).toEqual({
+      title: 'Switching paused',
+      body: "You changed or paused the music in Spotify, so playapp won't switch playlists for 5 minutes.",
+    });
+    expect(switchNotice({ outcome: 'overridden' }, profile, 1).body).toMatch(/for 1 minute\.$/);
   });
 
   it('explains every kind of failure', () => {
     for (const reason of ['signedOut', 'spotifyNotOpen', 'premiumRequired', 'notAllowlisted', 'notAllowedNow', 'error'] as const) {
-      const notice = switchNotice({ outcome: 'failed', reason, message: 'x' }, profile);
-      expect(notice?.title).toBe("The playlist didn't start");
-      expect(notice?.body.length).toBeGreaterThan(10);
+      const notice = switchNotice({ outcome: 'failed', reason, message: 'x' }, profile, 5);
+      expect(notice.title).toBe("The playlist didn't start");
+      expect(notice.body.length).toBeGreaterThan(10);
     }
-    expect(switchNotice(closed, profile)?.body).toBe("Spotify isn't open. Open the Spotify app on this PC.");
+    expect(switchNotice(closed, profile, 5).body).toBe("Spotify isn't open. Open the Spotify app on this PC.");
   });
 });
 
@@ -59,17 +69,32 @@ describe('SwitchNotifier', () => {
     notifier.played(signedOut, profile);
     expect(logs).toEqual([
       'notify: problem (spotifyNotOpen)',
+      'notify: paused',
       'notify: problem (signedOut)',
       'notify: switch',
       'notify: problem (signedOut)',
     ]);
-    expect(shown).toHaveLength(4);
+    expect(shown).toHaveLength(5);
+  });
+
+  it('tells when switching pauses, with the current pause length, and when it runs out (D49)', () => {
+    const { notifier, shown, logs, setMinutes } = setup();
+    notifier.played({ outcome: 'overridden' }, profile);
+    notifier.pauseOver();
+    setMinutes(1);
+    notifier.played({ outcome: 'overridden' }, profile);
+    expect(shown.map((n) => n.title)).toEqual(['Switching paused', 'Switching again', 'Switching paused']);
+    expect(shown[1]?.body).toBe('playapp will follow your apps again.');
+    expect(shown[2]?.body).toMatch(/for 1 minute\.$/);
+    expect(logs).toEqual(['notify: paused', 'notify: switching again', 'notify: paused']);
   });
 
   it('shows nothing while the setting is off', () => {
     const { notifier, shown, logs, turn } = setup(false);
     notifier.played(OK, profile);
     notifier.played(closed, profile);
+    notifier.played({ outcome: 'overridden' }, profile);
+    notifier.pauseOver();
     expect(shown).toEqual([]);
     expect(logs).toEqual([]);
     turn(true);

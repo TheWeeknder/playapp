@@ -23,18 +23,24 @@ export class Switcher {
   private readonly scheduler: Scheduler;
   private readonly onEffect: (effect: Effect) => void;
   private readonly onHoldChanged: (hold: Hold | null) => void;
+  private readonly onPauseOver: () => void;
 
-  /** `onHoldChanged` hears every change of "Keep current music", including its timer running out. */
+  /**
+   * `onHoldChanged` hears every change of "Keep current music", including its timer running out.
+   * `onPauseOver` hears the manual-override pause running out by itself, not a resumeAuto (D49).
+   */
   constructor(
     config: Config,
     scheduler: Scheduler,
     onEffect: (effect: Effect) => void,
     onHoldChanged: (hold: Hold | null) => void = () => {},
+    onPauseOver: () => void = () => {},
   ) {
     this.config = config;
     this.scheduler = scheduler;
     this.onEffect = onEffect;
     this.onHoldChanged = onHoldChanged;
+    this.onPauseOver = onPauseOver;
   }
 
   focus(processName: string, title: string): void {
@@ -106,9 +112,11 @@ export class Switcher {
     if (this.disposed) return;
     const result = step(this.state, input, this.config);
     const holdBefore = this.state.hold;
+    const pausedBefore = this.state.pausedUntil !== null;
     this.state = result.state;
     this.armTimer();
     if (this.state.hold !== holdBefore) this.onHoldChanged(this.state.hold);
+    if (pausedBefore && this.state.pausedUntil === null && input.kind !== 'resumeAuto') this.onPauseOver();
     for (const effect of result.effects) this.onEffect(effect);
   }
 

@@ -50,6 +50,16 @@ export class PlayController {
   }
 
   /**
+   * The manual-override pause ran out by itself (D49): "Paused by you" is cleared. Unlike Resume,
+   * the next play still checks for an override, so the user's own music is left alone (D17).
+   */
+  pauseOver(): void {
+    if (!this.overridden) return;
+    this.overridden = false;
+    this.onStatus('Idle');
+  }
+
+  /**
    * "Keep current music" ended. The user may have picked other music meanwhile, which is expected,
    * so the next play skips the override check (like Resume).
    */

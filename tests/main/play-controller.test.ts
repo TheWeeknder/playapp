@@ -100,6 +100,20 @@ describe('PlayController', () => {
     await controller.handle(effect);
     expect(forces).toEqual([false, true, false]);
   });
+
+  it('pauseOver() (the pause ran out, D49) clears "Paused by you" but still checks the next play', async () => {
+    const { provider, forces } = scripted([{ outcome: 'overridden' }]);
+    const { controller, statuses } = setup(provider);
+    controller.pauseOver(); // no override yet: nothing happens
+    expect(statuses).toEqual([]);
+
+    await controller.handle(effect); // overridden
+    controller.pauseOver();
+    expect(statuses).toEqual(['Paused by you', 'Idle']);
+    expect(controller.resume()).toBe(false); // nothing left to resume
+    await controller.handle(effect);
+    expect(forces).toEqual([false, false]);
+  });
 });
 
 describe('PlayController names', () => {

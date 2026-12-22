@@ -46,7 +46,7 @@ export type AppState = {
   /** "Keep current music" (D31). */
   hold: HoldView;
   startup: StartupView;
-  /** "Show a notification when the playlist changes" (D45). */
+  /** "Show a notification when playapp switches or pauses" (D45, D49). */
   notifications: boolean;
   /** How see-through the window is (D47). */
   glass: GlassLevel;
