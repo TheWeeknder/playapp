@@ -48,6 +48,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 - **Switching between profiles:** if one profile's music is already playing, playapp waits about a minute before switching, so quick glances at other apps don't change the music. You can change both waits in **Settings**.
 - **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu, or press play in the playapp window.
 - **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the bottom left of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
+- **Notifications:** playapp pops up a notification in the corner of the screen when it changes the playlist, or when it can't. Click it to open playapp. To turn them off, untick **Show a notification when the playlist changes** in **Settings**.
 - **Which device plays:** if Spotify is already playing on another device, such as your phone, playapp changes the playlist there. Otherwise it plays on this PC.
 - **Start with Windows:** in **Settings**, tick **Start playapp when I sign in to Windows**.
 - **Signing out:** **Settings → Sign out**.
