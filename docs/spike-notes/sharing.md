@@ -63,7 +63,7 @@ Date: 2026-12-21. Windows 11, Electron 45.8.2, electron-builder 26.18.0. No new 
 | Start with Windows from the installed app: it starts at login (untick it in the `out\win-unpacked` copy first) | **Passed** after a fix: the startup entry first still pointed at `out\win-unpacked\playapp.exe` (see Problems found). After ticking it in the installed app and signing in again, the installed `playapp.exe` started about a minute after sign-in |
 | Install over it again: profiles and sign-in are kept | **Passed** |
 | Uninstall: gone from Apps, `%APPDATA%\playapp` kept | Skipped: kept installed |
-| Friend: before being added, "isn't allowed to use playapp yet"; after, sign-in and playback work (Premium) | Not run yet |
+| Friend: before being added, "isn't allowed to use playapp yet"; after, sign-in and playback work (Premium) | **Passed** with 0.5.1 (`playapp Setup 0.5.1.exe`): a tester installed it on their own laptop, signed in, a playlist played, and switching between profiles works. The browser flagged the download as "isn't commonly downloaded" (see Notes). Not reported: the message before being added, and whether SmartScreen showed |
 
 ## Problems found
 
@@ -74,6 +74,7 @@ Date: 2026-12-21. Windows 11, Electron 45.8.2, electron-builder 26.18.0. No new 
 
 ## Notes
 
+- **The browser warns before Windows does.** On the tester's laptop the browser said the installer "isn't commonly downloaded" and to make sure they trust it, as it does for new, unsigned files. The install guide now says how to keep the file in Edge and Chrome (`caa57d9`).
 - **Playback goes to the active device.** With Spotify already playing on a phone, focusing a linked app switched the playlist on the phone (D18: playapp plays on this PC only when nothing is active). Making it always move playback to this PC would be a separate feature.
 
 ## Caveats
