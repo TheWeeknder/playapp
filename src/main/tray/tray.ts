@@ -20,12 +20,13 @@ export type AppTray = {
 };
 
 /**
- * The tray icon: tooltip + menu with a status line, Open playapp, Sign in, Keep current music
+ * The tray icon: a click opens playapp; tooltip + right-click menu with a status line, Open playapp, Sign in, Keep current music
  * (or, while it's on, its status and "Let playapp switch again"), Resume and Quit.
  */
 export function createTray(actions: TrayActions): AppTray {
   const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'assets', 'tray.png'));
   const tray = new Tray(icon);
+  tray.on('click', () => actions.onOpenSettings()); // a left click opens the window; right-click shows the menu
   let status = '';
   let hold: string | null = null;
 

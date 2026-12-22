@@ -28,7 +28,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 ## 4. First use
 
-1. playapp runs in the background as a small violet icon (its "tray icon": a window with a play triangle in front) among the icons next to the clock, at the bottom right of the screen. If you don't see it, click the **^** (Show hidden icons) arrow there. Right-click the icon for its menu.
+1. playapp runs in the background as a small violet icon (its "tray icon": a window with a play triangle in front) among the icons next to the clock, at the bottom right of the screen. If you don't see it, click the **^** (Show hidden icons) arrow there. Click the icon to open playapp, or right-click it for its menu.
 2. The first time, the playapp window opens by itself, with **four steps** at the top of its main page:
    1. **Sign in to Spotify:** click **Sign in to Spotify** on the main page (it is also in **Settings**, at the bottom left). Your browser opens, so approve playapp there, then come back.
    2. **Create a profile:** click **New profile** on the left, type a name, such as "Focus", and click **Create**.
@@ -44,7 +44,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 ## 5. Everyday use
 
-- **Now playing:** to open the window, right-click the tray icon and choose **Open playapp**. Its main page shows the song that is playing, with its album cover, back, play/pause, next and volume. **Open Spotify** opens the song in Spotify. A moving green bar next to a profile means its playlist is playing.
+- **Now playing:** to open the window, click the tray icon (or right-click it and choose **Open playapp**). Its main page shows the song that is playing, with its album cover, back, play/pause, next and volume. **Open Spotify** opens the song in Spotify. A moving green bar next to a profile means its playlist is playing.
 - **Switching between profiles:** if one profile's music is already playing, playapp waits about a minute before switching, so quick glances at other apps don't change the music. You can change both waits in **Settings**.
 - **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu, or press play in the playapp window.
 - **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the bottom left of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
