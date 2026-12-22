@@ -1,5 +1,5 @@
 import type { HoldView } from '../shared/hold.js';
-import type { AccountView, AppState, ProfileView, SettingsView, StartupView } from '../shared/ipc.js';
+import type { AccountView, AppState, GlassLevel, ProfileView, SettingsView, StartupView } from '../shared/ipc.js';
 import { NEUTRAL_APPS, NEUTRAL_EXPLORER_TITLES } from './core/neutral-apps.js';
 import type { ProfileSummary } from './data/profile-service.js';
 import type { SettingsRecord } from './data/repositories.js';
@@ -59,6 +59,7 @@ export function buildAppState(input: {
   hold: HoldView;
   startup: StartupView;
   notifications: boolean;
+  glass: GlassLevel;
   importNotice: string | null;
   ownProcess: string;
   accent: string | null;
@@ -77,6 +78,7 @@ export function buildAppState(input: {
     hold: input.hold,
     startup: input.startup,
     notifications: input.notifications,
+    glass: input.glass,
     importNotice: input.importNotice,
     accent: input.accent,
     playingProfileId: input.playingProfileId,

@@ -48,6 +48,8 @@ export type AppState = {
   startup: StartupView;
   /** "Show a notification when the playlist changes" (D45). */
   notifications: boolean;
+  /** How see-through the window is (D47). */
+  glass: GlassLevel;
   /** Set when the one-time skeleton.config.json import failed: the reason, for the user. */
   importNotice: string | null;
   /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
@@ -94,6 +96,10 @@ export type NowPlayingView =
     };
 
 export type PlayerAction = 'previous' | 'next' | 'pause' | 'play';
+
+/** The window's glass (D47): Clear and Balanced show more of the desktop than Solid. */
+export const GLASS_LEVELS = ['clear', 'balanced', 'solid'] as const;
+export type GlassLevel = (typeof GLASS_LEVELS)[number];
 
 /** An app for the app picker: a process name (never a window title) and its description. */
 export type AppChoice = { processName: string; description: string | null };
@@ -144,6 +150,8 @@ export interface IpcApi {
   'startup:set': { request: { on: boolean }; response: StartupView };
   /** Turns the switch notifications on or off (D45). */
   'notifications:set': { request: { on: boolean }; response: boolean };
+  /** How see-through the window is (D47). */
+  'glass:set': { request: { level: GlassLevel }; response: GlassLevel };
 }
 
 export type Channel = keyof IpcApi;
@@ -179,6 +187,7 @@ export const CHANNELS = [
   'hold:stop',
   'startup:set',
   'notifications:set',
+  'glass:set',
 ] as const satisfies readonly Channel[];
 
 // Compile-time check that CHANNELS lists every channel of IpcApi.

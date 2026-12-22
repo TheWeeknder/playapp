@@ -1,10 +1,11 @@
+import { GLASS_LEVELS, type GlassLevel } from '../../shared/ipc.js';
 import { PROCESS_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
 import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, muted, nonNull } from './common.js';
 
-/** The Spotify account, start with Windows, notifications, timings and the ignore list: one card each (D42). */
+/** The Spotify account, start with Windows, notifications, window glass, timings and the ignore list: one card each (D42). */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
   const card = (children: HTMLElement[]) => h('section', { class: 'card' }, ...children);
   return h(
@@ -14,6 +15,7 @@ export function settingsPage(ui: Ui, act: Actions): HTMLElement {
     card(account(ui, act)),
     card(startup(ui, act)),
     card(notifications(ui, act)),
+    card(glass(ui, act)),
     card(timings(ui, act)),
     card(ignoreList(ui, act)),
   );
@@ -158,5 +160,26 @@ function notifications(ui: Ui, act: Actions): HTMLElement[] {
       h('span', {}, 'Show a notification when the playlist changes'),
     ),
     ...nonNull(errorFor(ui, 'notifications')),
+  ];
+}
+
+const GLASS_NAMES: Record<GlassLevel, string> = { clear: 'Clear', balanced: 'Balanced', solid: 'Solid' };
+
+function glass(ui: Ui, act: Actions): HTMLElement[] {
+  return [
+    h('h2', {}, 'Window glass'),
+    h('p', { class: 'lede' }, 'How much of your desktop shows through playapp. Needs Windows 11 with Transparency effects on.'),
+    h(
+      'div',
+      { class: 'chips', role: 'group', 'aria-label': 'Window glass' },
+      GLASS_LEVELS.map((level) =>
+        h(
+          'button',
+          { type: 'button', class: 'chip', 'aria-pressed': String(ui.app.glass === level), onclick: () => act.setGlass(level) },
+          GLASS_NAMES[level],
+        ),
+      ),
+    ),
+    ...nonNull(errorFor(ui, 'glass')),
   ];
 }

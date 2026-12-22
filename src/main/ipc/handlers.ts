@@ -4,6 +4,7 @@ import type {
   AppChoice,
   AppState,
   Channel,
+  GlassLevel,
   Request,
   Response,
   Result,
@@ -57,6 +58,8 @@ export type HandlerDeps = {
   setStartup: (on: boolean) => StartupView;
   /** The switch notifications (D45): saves the setting and returns it. */
   setNotifications: (on: boolean) => boolean;
+  /** "Window glass" (D47): saves the level and returns it. */
+  setGlass: (level: GlassLevel) => GlassLevel;
   ownProcess: string;
   /** Called after every successful change: pushes the new state to the window and the tray. */
   changed: () => void;
@@ -244,6 +247,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     'hold:stop': handler('hold:stop', () => deps.holdStop()),
     'startup:set': handler('startup:set', ({ on }) => deps.setStartup(on), true),
     'notifications:set': handler('notifications:set', ({ on }) => deps.setNotifications(on), true),
+    'glass:set': handler('glass:set', ({ level }) => deps.setGlass(level), true),
     'playback:test': handler('playback:test', async ({ profileId }) => {
       const profile = profiles.list().find((p) => p.id === profileId);
       if (profile === undefined) throw new ValidationError('notFound', 'That profile no longer exists.');

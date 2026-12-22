@@ -34,6 +34,7 @@ import { NotifySetting, SwitchNotifier, type Notice } from './switch-notifier.js
 import { createTray, type AppTray } from './tray/tray.js';
 import { clockTime, holdText, type HoldMinutes, type HoldView } from '../shared/hold.js';
 import type { Hold } from './core/types.js';
+import { GlassSetting } from './window/glass.js';
 import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/settings-window.js';
 
 // Kept at module level so the tray icon isn't garbage-collected.
@@ -115,6 +116,7 @@ async function main(): Promise<void> {
     set: (openAtLogin) => app.setLoginItemSettings({ openAtLogin }),
   });
   const notifySetting = new NotifySetting(store.meta); // D45, on unless turned off
+  const glassSetting = new GlassSetting(store.meta); // D47, Balanced unless changed
   const stateHub = new StateHub(music.initialStatus, {
     tray: (text) => tray?.setStatus(text),
     window: () => (settingsWindow.isOpen() ? settingsWindow : null),
@@ -128,6 +130,7 @@ async function main(): Promise<void> {
         hold: holdView(switcher.holdState()),
         startup: startup.view(),
         notifications: notifySetting.isOn(),
+        glass: glassSetting.get(),
         importNotice: imported.status === 'failed' ? imported.message : null,
         ownProcess,
         accent: accentColor(systemPreferences.getAccentColor()),
@@ -244,6 +247,10 @@ async function main(): Promise<void> {
       setNotifications: (on) => {
         log(`notifications: ${on ? 'on' : 'off'}`);
         return notifySetting.set(on);
+      },
+      setGlass: (level) => {
+        log(`window glass: ${level}`);
+        return glassSetting.set(level);
       },
       ownProcess,
       changed: () => stateHub.publish(),

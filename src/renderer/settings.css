@@ -6,7 +6,10 @@
   --on-accent: #0b0d0e;
   /* The cover's average colour, set from main.ts; a deep teal until there is one. */
   --tint: #1e5a63;
-  --veil: rgb(12 14 16 / 0.62);
+  /* Window glass (D47): Balanced by default; main.ts sets data-glass on the root for the others. */
+  --veil: rgb(12 14 16 / 0.35);
+  --glow: 45%;
+  --glow-low: 20%;
   --glass: rgb(255 255 255 / 0.05);
   --glass-2: rgb(255 255 255 / 0.085);
   --glass-3: rgb(255 255 255 / 0.13);
@@ -28,6 +31,18 @@
   overflow-anchor: none;
 }
 
+:root[data-glass="clear"] {
+  --veil: rgb(12 14 16 / 0.15);
+  --glow: 35%;
+  --glow-low: 15%;
+}
+
+:root[data-glass="solid"] {
+  --veil: rgb(12 14 16 / 0.62);
+  --glow: 70%;
+  --glow-low: 30%;
+}
+
 /* The ambient light: the cover's colour from the top right, softer at the bottom left. */
 body::before {
   content: "";
@@ -36,8 +51,8 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(90% 70% at 80% -10%, color-mix(in oklab, var(--tint) 70%, transparent), transparent 70%),
-    radial-gradient(60% 50% at 0% 110%, color-mix(in oklab, var(--tint) 30%, transparent), transparent 70%);
+    radial-gradient(90% 70% at 80% -10%, color-mix(in oklab, var(--tint) var(--glow), transparent), transparent 70%),
+    radial-gradient(60% 50% at 0% 110%, color-mix(in oklab, var(--tint) var(--glow-low), transparent), transparent 70%);
 }
 
 body {
@@ -369,6 +384,14 @@ input[type="range"] {
   border: 1px solid var(--hairline);
   border-radius: 999px;
   font-size: 13px;
+}
+
+/* The chosen one of a set of choices, such as Window glass (D47). */
+.chip[aria-pressed="true"],
+.chip[aria-pressed="true"]:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .chip.app {

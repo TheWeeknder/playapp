@@ -1,6 +1,6 @@
 import { PLAYLIST_INPUT_MAX, PLAYLIST_NAME_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { HOLD_PRESETS_MIN } from '../../shared/hold.js';
-import type { Channel, PlayerAction, Request } from '../../shared/ipc.js';
+import { GLASS_LEVELS, type Channel, type PlayerAction, type Request } from '../../shared/ipc.js';
 import { ValidationError } from '../data/validation.js';
 
 /**
@@ -86,6 +86,12 @@ export const VALIDATORS: Validators = {
   'account:sign-out': none,
   'hold:stop': none,
   'notifications:set': onOff,
+  'glass:set': (input) => {
+    const { level } = object(input, ['level']);
+    const known = GLASS_LEVELS.find((l) => l === level);
+    if (known === undefined) fail(`"level" must be ${GLASS_LEVELS.join(', ')}.`, 'level');
+    return { level: known };
+  },
   'startup:set': onOff,
   'hold:start': (input) => {
     const { minutes } = object(input, ['minutes']);

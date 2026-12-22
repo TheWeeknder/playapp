@@ -103,6 +103,7 @@ function receive(app: AppState): void {
   const rootStyle = document.documentElement.style;
   if (app.accent === null) rootStyle.removeProperty('--accent-system');
   else rootStyle.setProperty('--accent-system', app.accent);
+  document.documentElement.dataset.glass = app.glass; // D47: the CSS picks the veil from it
   if (ui === null) {
     const idle = { status: 'idle' } as const;
     ui = {
@@ -434,6 +435,9 @@ const actions: Actions = {
   },
   async setNotifications(on) {
     await change('notifications', 'notifications:set', { on });
+  },
+  async setGlass(level) {
+    await change('glass', 'glass:set', { level });
   },
   async startHold(minutes) {
     await change('hold', 'hold:start', { minutes });

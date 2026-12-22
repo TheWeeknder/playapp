@@ -11,6 +11,7 @@ import { isTrustedSender, VALIDATORS } from '../../src/main/ipc/validate.js';
 import type { PlaylistSource, PlayResult } from '../../src/main/music/music-provider.js';
 import { ValidationError } from '../../src/main/data/validation.js';
 import { NotifySetting } from '../../src/main/switch-notifier.js';
+import { GlassSetting } from '../../src/main/window/glass.js';
 import { CHANNELS, type NowPlayingView } from '../../src/shared/ipc.js';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
@@ -44,6 +45,7 @@ let mock: boolean;
 let signOuts: number;
 let startupOn: boolean | 'unavailable';
 let notify: NotifySetting;
+let glass: GlassSetting;
 let testResult: PlayResult;
 let holds: (number | null | 'stop')[];
 let runningAsked: boolean[];
@@ -60,6 +62,7 @@ beforeEach(() => {
   db = Db.open(':memory:');
   const store = createSqliteStore(db);
   notify = new NotifySetting(store.meta);
+  glass = new GlassSetting(store.meta);
   const config = new ConfigService(store, 'electron.exe');
   const profiles = new ProfileService(store, config, 'electron.exe');
   const settings = new SettingsService(store, config, 'electron.exe');
@@ -107,6 +110,7 @@ beforeEach(() => {
         hold: { on: false },
         startup: { available: true, on: startupOn === true },
         notifications: notify.isOn(),
+        glass: glass.get(),
         importNotice: null,
         ownProcess: 'electron.exe',
         accent: '#0078d4',
@@ -167,6 +171,7 @@ beforeEach(() => {
       return { available: true, on };
     },
     setNotifications: (on) => notify.set(on),
+    setGlass: (level) => glass.set(level),
     ownProcess: 'electron.exe',
     changed: () => changes++,
     log: (line) => logs.push(line),
@@ -407,6 +412,7 @@ describe('handlers', () => {
       'hold:start': { minutes: 60 },
       'startup:set': { on: true },
       'notifications:set': { on: false },
+      'glass:set': { level: 'clear' },
       'apps:running': { all: true },
       'player:control': { action: 'next' },
       'player:volume': { percent: 40 },
@@ -515,5 +521,23 @@ describe('switch notifications over IPC (D45)', () => {
     expect(notify.isOn()).toBe(false);
     expect(await value(handlers['notifications:set']({ on: true }))).toBe(true);
     expect(changes).toBe(2);
+  });
+});
+
+describe('window glass over IPC (D47)', () => {
+  it('accepts only a known level', () => {
+    for (const level of ['clear', 'balanced', 'solid'] as const) {
+      expect(VALIDATORS['glass:set']({ level })).toEqual({ level });
+    }
+    for (const level of ['Clear', '', 1, null, undefined]) expect(() => VALIDATORS['glass:set']({ level })).toThrow(/"level"/);
+    expect(() => VALIDATORS['glass:set']({ level: 'clear', extra: 1 })).toThrow(/unknown field/);
+  });
+
+  it('is Balanced at first, and a new level is saved and shown in the state', async () => {
+    expect((await value(handlers['state:get'](undefined))).glass).toBe('balanced');
+    expect(await value(handlers['glass:set']({ level: 'solid' }))).toBe('solid');
+    expect((await value(handlers['state:get'](undefined))).glass).toBe('solid');
+    expect(glass.get()).toBe('solid');
+    expect(changes).toBe(1);
   });
 });
