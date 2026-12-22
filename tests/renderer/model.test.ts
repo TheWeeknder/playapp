@@ -13,6 +13,11 @@ import {
   pageOf,
   inactiveReason,
   isSpotifyPlaylist,
+  statusDot,
+  monogram,
+  clock,
+  progressAt,
+  averageColour,
   playlistLabel,
   profileSummary,
   renameTo,
@@ -225,7 +230,7 @@ describe('first-run steps (D35)', () => {
   it('nothing done on a fresh start', () => {
     expect(done(signedOut, [])).toEqual([false, false, false, false]);
     expect(setupSteps(signedOut, []).map((step) => step.label)).toEqual([
-      'Sign in to Spotify (Settings tab)',
+      'Sign in to Spotify (in Settings)',
       'Create a profile',
       'Add an app to it',
       'Pick a playlist for it',
@@ -281,5 +286,56 @@ describe('isSpotifyPlaylist (D41)', () => {
     for (const uri of ['mock:focus', 'spotify:album:AbCdEfGhIjKlMnOpQrSt12', 'spotify:playlist:short', '']) {
       expect(isSpotifyPlaylist(uri)).toBe(false);
     }
+  });
+});
+
+describe('status dot (D42)', () => {
+  const off = { on: false } as const;
+  it('green while playing or running, amber when held, grey when off', () => {
+    expect(statusDot({ trayStatus: 'Playing: Focus', hold: off })).toBe('playing');
+    expect(statusDot({ trayStatus: 'Idle', hold: off })).toBe('running');
+    expect(statusDot({ trayStatus: 'Idle (mock: no Spotify config)', hold: off })).toBe('running');
+    expect(statusDot({ trayStatus: 'Paused by you', hold: off })).toBe('held');
+    expect(statusDot({ trayStatus: 'Playing: Focus', hold: { on: true, until: null } })).toBe('held');
+    for (const status of ['Signed out', 'Spotify not open', 'Premium required', 'Error (see log)']) {
+      expect(statusDot({ trayStatus: status, hold: off })).toBe('off');
+    }
+  });
+});
+
+describe('monogram', () => {
+  it('is the first letter, on the same colour every time for a name', () => {
+    expect(monogram('focus')).toEqual(monogram('focus'));
+    expect(monogram('focus').letter).toBe('F');
+    expect(monogram('  ').letter).toBe('?');
+    expect(monogram('Éte').letter).toBe('É');
+    for (const name of ['a', 'Gaming', 'Deep work', 'x'.repeat(40)]) {
+      expect(monogram(name).tone).toBeGreaterThanOrEqual(0);
+      expect(monogram(name).tone).toBeLessThan(6);
+    }
+  });
+});
+
+describe('Now Playing helpers (D43)', () => {
+  it('writes song positions as m:ss, or h:mm:ss past an hour', () => {
+    expect(clock(0)).toBe('0:00');
+    expect(clock(72_400)).toBe('1:12');
+    expect(clock(3_723_000)).toBe('1:02:03');
+    expect(clock(-5)).toBe('0:00');
+  });
+
+  it('moves the progress on while playing, never past the end, and not while paused', () => {
+    const view = { progressMs: 10_000, durationMs: 20_000, readAt: 1_000, isPlaying: true };
+    expect(progressAt(view, 4_000)).toBe(13_000);
+    expect(progressAt(view, 60_000)).toBe(20_000);
+    expect(progressAt(view, 0)).toBe(10_000); // a clock behind readAt doesn't move it back
+    expect(progressAt({ ...view, isPlaying: false }, 60_000)).toBe(10_000);
+  });
+
+  it('averages the visible pixels of a cover', () => {
+    expect(averageColour([255, 0, 0, 255, 0, 0, 255, 255])).toEqual({ r: 128, g: 0, b: 128 });
+    expect(averageColour([255, 255, 255, 0, 10, 20, 30, 255])).toEqual({ r: 10, g: 20, b: 30 });
+    expect(averageColour([1, 2, 3, 0])).toBeNull();
+    expect(averageColour([])).toBeNull();
   });
 });

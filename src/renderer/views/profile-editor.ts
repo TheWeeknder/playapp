@@ -1,4 +1,4 @@
-import type { AppChoice, ProfileView } from '../../shared/ipc.js';
+import type { AppChoice, PlaylistChoiceView, ProfileView } from '../../shared/ipc.js';
 import { PLAYLIST_INPUT_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
 import {
@@ -9,65 +9,92 @@ import {
   inactiveReason,
   isSpotifyPlaylist,
   pageOf,
-  playlistLabel,
   playlistDetails,
+  playlistLabel,
+  profileSummary,
 } from '../model.js';
 import type { Actions, Loadable, Ui } from '../ui.js';
-import { errorFor, muted, nonNull } from './common.js';
+import { art, equalizer, errorFor, muted, spotifyLogo } from './common.js';
+import { musicMoving } from './sidebar.js';
 
-/** One profile: its name, apps and playlist. */
+/** One profile (D42): a header with its cover and status, then cards for its apps and playlist. */
 export function profileEditor(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const reason = inactiveReason(profile);
   return h(
     'section',
-    {},
-    h('h1', {}, profile.name),
+    { class: 'page' },
+    header(ui, profile, act),
     reason === null ? null : h('p', { class: 'notice' }, `Inactive. ${reason}`),
-    nameSection(ui, profile, act),
-    appsSection(ui, profile, act),
-    playlistSection(ui, profile, act),
+    appsCard(ui, profile, act),
+    playlistCard(ui, profile, act),
+    deleteCard(ui, act),
   );
 }
 
-function nameSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
-  return [
+function header(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
+  const playing = ui.app.playingProfileId === profile.id;
+  const [pill, pillClass] = playing ? ['Playing', 'pill live'] : profile.active ? ['Active', 'pill'] : ['Inactive', 'pill off'];
+  return h(
+    'header',
+    { class: 'hero' },
+    art(profile.playlist === null ? null : ui.covers[profile.playlist.uri], 'hero', profile.name),
     h(
-      'form',
-      { class: 'row', onsubmit: submit(() => act.renameProfile()) },
-      h('input', {
-        type: 'text',
-        'data-key': 'rename',
-        'aria-label': 'Profile name',
-        maxlength: PROFILE_NAME_MAX,
-        value: ui.drafts.rename ?? profile.name,
-        oninput: (e) => act.draft('rename', inputValue(e)),
-      }),
-      h('button', { type: 'submit' }, 'Rename'),
-      h(
-        'button',
-        { type: 'button', class: 'danger', onclick: () => act.deleteProfile() },
-        ui.confirmDelete ? 'Click again to delete' : 'Delete profile',
-      ),
+      'div',
+      { class: 'hero-text' },
+      ui.drafts.rename === null
+        ? h(
+            'div',
+            { class: 'title-row' },
+            h('h1', {}, profile.name),
+            h('span', { class: pillClass }, playing ? equalizer(musicMoving(ui)) : null, pill),
+          )
+        : renameForm(ui, profile, act),
+      h('p', { class: 'muted' }, profileSummary(profile)),
+      ui.drafts.rename === null
+        ? h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: () => act.showRename(true) }, 'Rename'))
+        : null,
+      errorFor(ui, 'profile'),
     ),
-    ...(ui.confirmDelete ? [muted('Deleting removes its app links. Music that is playing keeps playing.')] : []),
-    ...nonNull(errorFor(ui, 'profile')),
-  ];
+  );
 }
 
-function appsSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
-  return [
-    h('h2', {}, 'Apps'),
+function renameForm(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
+  return h(
+    'form',
+    { class: 'row', onsubmit: submit(() => act.renameProfile()) },
+    h('input', {
+      type: 'text',
+      class: 'title-input',
+      'data-key': 'rename',
+      'aria-label': 'Profile name',
+      maxlength: PROFILE_NAME_MAX,
+      value: ui.drafts.rename ?? profile.name,
+      oninput: (e) => act.draft('rename', inputValue(e)),
+    }),
+    h('button', { type: 'submit', class: 'primary' }, 'Save'),
+    h('button', { type: 'button', class: 'ghost', onclick: () => act.showRename(false) }, 'Cancel'),
+  );
+}
+
+function card(title: string, lede: string, ...children: (HTMLElement | HTMLElement[] | null)[]): HTMLElement {
+  return h('section', { class: 'card' }, h('h2', {}, title), h('p', { class: 'lede' }, lede), ...children);
+}
+
+function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
+  return card(
+    'Apps',
+    'When one of these apps is in front, this profile’s playlist plays.',
     profile.apps.length === 0
-      ? muted('No apps yet. When you focus one of this profile’s apps, its playlist starts.')
+      ? muted('No apps yet.')
       : h(
           'ul',
-          { class: 'list' },
+          { class: 'chips', 'aria-label': 'Apps in this profile' },
           profile.apps.map((app) =>
             h(
               'li',
-              {},
+              { class: 'chip app' },
               h('span', {}, app),
-              h('button', { type: 'button', 'aria-label': `Remove ${app}`, onclick: () => act.removeApp(app) }, 'Remove'),
+              h('button', { type: 'button', class: 'remove', 'aria-label': `Remove ${app}`, onclick: () => act.removeApp(app) }, '×'),
             ),
           ),
         ),
@@ -85,14 +112,14 @@ function appsSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] 
       }),
       h('button', { type: 'submit', class: 'primary' }, 'Add'),
     ),
-    ...nonNull(errorFor(ui, 'apps')),
-    h('h4', {}, 'Recently focused'),
+    errorFor(ui, 'apps'),
+    h('h3', {}, 'Recently focused'),
     candidates(ui, profile, ui.recent, act, 'None yet. Switch to the app you want, then come back here.'),
-    h('h4', {}, 'Running now'),
-    ...(ui.running.status === 'idle'
-      ? [h('button', { type: 'button', onclick: () => act.loadRunning(false) }, 'Show running apps')]
-      : runningNow(ui, profile, act)),
-  ];
+    h('h3', {}, 'Running now'),
+    ui.running.status === 'idle'
+      ? h('button', { type: 'button', onclick: () => act.loadRunning(false) }, 'Show running apps')
+      : runningNow(ui, profile, act),
+  );
 }
 
 /** Running apps (D39): windowed ones or all of them, a page at a time. */
@@ -152,8 +179,7 @@ function candidateList(items: Candidate[], act: Actions): HTMLElement {
       return h(
         'li',
         {},
-        h('span', {}, item.processName),
-        item.description === null ? null : h('span', { class: 'muted' }, item.description),
+        h('span', { class: 'grow' }, h('span', {}, item.processName), item.description === null ? null : h('span', { class: 'muted' }, item.description)),
         note === null
           ? h('button', { type: 'button', onclick: () => act.addApp(item.processName) }, 'Add')
           : h('span', { class: 'muted' }, note),
@@ -162,39 +188,47 @@ function candidateList(items: Candidate[], act: Actions): HTMLElement {
   );
 }
 
-function playlistSection(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
-  return [
-    h('h2', {}, 'Playlist'),
-    profile.playlist === null
+/** The playlist from the loaded list, for its song count and length, if it's there. */
+function choiceFor(ui: Ui, uri: string): PlaylistChoiceView | undefined {
+  return ui.playlists.status === 'ready' ? ui.playlists.value.find((p) => p.uri === uri) : undefined;
+}
+
+function playlistCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
+  const current = profile.playlist;
+  const choice = current === null ? undefined : choiceFor(ui, current.uri);
+  return card(
+    'Playlist',
+    'What plays when one of this profile’s apps is in front.',
+    current === null
       ? muted('No playlist yet.')
       : h(
           'div',
-          { class: 'row' },
-          h('span', {}, 'Current: ', h('strong', {}, playlistLabel(profile.playlist))),
+          { class: 'current' },
+          art(ui.covers[current.uri], 'tile', profile.name),
           h(
-            'button',
-            { type: 'button', disabled: ui.test.status === 'loading', onclick: () => act.testPlayback() },
-            'Test playback',
+            'span',
+            { class: 'grow' },
+            h('strong', {}, playlistLabel(current)),
+            choice === undefined ? null : h('span', { class: 'muted' }, playlistDetails(choice.trackCount, ui.lengths[choice.uri])),
           ),
-          testResult(ui),
+          isSpotifyPlaylist(current.uri)
+            ? h('button', { type: 'button', class: 'link', onclick: () => act.openPlaylist(current.uri) }, 'Open Spotify')
+            : null,
         ),
     h(
-      'form',
-      { class: 'row', onsubmit: submit(() => act.setPlaylist()) },
-      h('input', {
-        type: 'text',
-        'data-key': 'playlist',
-        'aria-label': 'Spotify playlist link or URI',
-        placeholder: 'Paste a Spotify playlist link or URI',
-        maxlength: PLAYLIST_INPUT_MAX,
-        value: ui.drafts.playlist,
-        oninput: (e) => act.draft('playlist', inputValue(e)),
-      }),
-      h('button', { type: 'submit', class: 'primary' }, 'Use'),
+      'div',
+      { class: 'row' },
+      ui.pickerOpen
+        ? null
+        : h('button', { type: 'button', class: 'primary', onclick: () => act.openPicker() }, current === null ? 'Choose a playlist' : 'Change playlist'),
+      current === null
+        ? null
+        : h('button', { type: 'button', disabled: ui.test.status === 'loading', onclick: () => act.testPlayback() }, 'Test playback'),
+      testResult(ui),
     ),
-    ...nonNull(errorFor(ui, 'playlist')),
-    playlistPicker(ui, profile, act),
-  ];
+    errorFor(ui, 'playlist'),
+    ui.pickerOpen ? playlistPicker(ui, profile, act) : null,
+  );
 }
 
 function testResult(ui: Ui): HTMLElement | null {
@@ -204,48 +238,44 @@ function testResult(ui: Ui): HTMLElement | null {
   return null;
 }
 
-/** A cover, unaltered and uncropped (Spotify's design guidelines), or an empty square until it's there. */
-function cover(dataUrl: string | null | undefined): HTMLElement {
-  return typeof dataUrl === 'string'
-    ? h('img', { class: 'cover', src: dataUrl, alt: '' })
-    : h('span', { class: 'cover', 'aria-hidden': 'true' });
-}
-
-/**
- * Spotify's full logo, credited above its covers (D41): unaltered, at least 70px wide, black on
- * light backgrounds and white on dark ones, as Spotify's design guidelines ask.
- */
-function spotifyLogo(): HTMLElement {
+function pasteForm(ui: Ui, act: Actions): HTMLElement {
   return h(
-    'picture',
-    { class: 'spotify-logo' },
-    h('source', { srcset: 'spotify-logo-white.svg', media: '(prefers-color-scheme: dark)' }),
-    h('img', { src: 'spotify-logo-black.svg', alt: 'Spotify' }),
+    'form',
+    { class: 'row', onsubmit: submit(() => act.setPlaylist()) },
+    h('input', {
+      type: 'text',
+      'data-key': 'playlist',
+      'aria-label': 'Spotify playlist link or URI',
+      placeholder: 'Or paste a Spotify playlist link',
+      maxlength: PLAYLIST_INPUT_MAX,
+      value: ui.drafts.playlist,
+      oninput: (e) => act.draft('playlist', inputValue(e)),
+    }),
+    h('button', { type: 'submit' }, 'Use link'),
   );
 }
 
+/** The picker (D41, D44): rounded rows with the cover, name, song count and length. */
 function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const list = ui.playlists;
-  if (list.status === 'idle') {
-    return h('button', { type: 'button', onclick: () => act.loadPlaylists() }, 'Choose from my playlists');
-  }
-  if (list.status === 'loading') return muted('Loading your playlists…');
+  if (list.status === 'idle' || list.status === 'loading') return h('div', { class: 'picker' }, muted('Loading your playlists…'), pasteForm(ui, act));
   if (list.status === 'failed') {
     return h(
       'div',
-      {},
+      { class: 'picker' },
       h('p', { class: 'error' }, list.message),
       h('button', { type: 'button', onclick: () => act.loadPlaylists() }, 'Try again'),
+      pasteForm(ui, act),
     );
   }
   const shown = filterPlaylists(list.value, ui.drafts.playlistQuery);
   return h(
     'div',
-    {},
-    spotifyLogo(),
+    { class: 'picker' },
     h(
       'div',
-      { class: 'row' },
+      { class: 'picker-head' },
+      spotifyLogo(),
       h('input', {
         type: 'search',
         'data-key': 'playlist-query',
@@ -254,19 +284,19 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
         value: ui.drafts.playlistQuery,
         oninput: (e) => act.draft('playlistQuery', inputValue(e), true),
       }),
-      h('button', { type: 'button', onclick: () => act.loadPlaylists() }, 'Reload'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => act.loadPlaylists() }, 'Reload'),
     ),
     shown.length === 0
       ? muted('No playlists match.')
       : h(
           'ul',
-          { class: 'list' },
+          { class: 'list playlists' },
           shown.map((p) =>
             h(
               'li',
-              {},
-              cover(ui.covers[p.uri]),
-              h('span', { class: 'grow' }, h('span', {}, p.name), h('span', { class: 'muted' }, playlistDetails(p.trackCount, ui.lengths[p.uri]))),
+              { class: p.uri === profile.playlist?.uri ? 'chosen' : null },
+              art(ui.covers[p.uri], 'tile', p.name),
+              h('span', { class: 'grow' }, h('span', { class: 'title' }, p.name), h('span', { class: 'muted' }, playlistDetails(p.trackCount, ui.lengths[p.uri]))),
               // Spotify asks that covers link back to the playlist (D41); mock playlists have none.
               isSpotifyPlaylist(p.uri)
                 ? h(
@@ -277,9 +307,24 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
                 : null,
               p.uri === profile.playlist?.uri
                 ? h('span', { class: 'muted' }, 'Current')
-                : h('button', { type: 'button', onclick: () => act.setPlaylist(p) }, 'Use'),
+                : h('button', { type: 'button', class: 'primary', onclick: () => act.setPlaylist(p) }, 'Use'),
             ),
           ),
         ),
+    pasteForm(ui, act),
+  );
+}
+
+function deleteCard(ui: Ui, act: Actions): HTMLElement {
+  return h(
+    'section',
+    { class: 'card quiet' },
+    h('h2', {}, 'Delete profile'),
+    h('p', { class: 'lede' }, 'Removes the profile and its app links. Music that is playing keeps playing.'),
+    h(
+      'button',
+      { type: 'button', class: 'danger', onclick: () => act.deleteProfile() },
+      ui.confirmDelete ? 'Click again to delete' : 'Delete profile',
+    ),
   );
 }

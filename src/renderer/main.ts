@@ -1,12 +1,12 @@
-import type { AppState, Channel, PlaylistChoiceView, Request, Response, Result } from '../shared/ipc.js';
+import type { AppState, Channel, NowPlayingView, PlaylistChoiceView, Request, Response, Result } from '../shared/ipc.js';
 import { h, patch } from './dom.js';
-import { renameTo, selectedAfterChange, settingsChange } from './model.js';
+import { averageColour, clock, progressAt, renameTo, selectedAfterChange, settingsChange } from './model.js';
 import type { Actions, Drafts, Loadable, Scope, Ui } from './ui.js';
-import { holdBar } from './views/hold.js';
+import { nowPlayingPage } from './views/now-playing.js';
 import { profileEditor } from './views/profile-editor.js';
-import { profileNav, welcomePane } from './views/profiles.js';
 import { settingsPage } from './views/settings.js';
 import { setupPanel } from './views/setup.js';
+import { sidebar } from './views/sidebar.js';
 
 const root = document.getElementById('app');
 if (root === null) throw new Error('settings.html has no #app element');
@@ -22,45 +22,79 @@ const emptyDrafts = (): Drafts => ({
 });
 
 let ui: Ui | null = null;
+/** The latest Now Playing view, kept even before the first app state arrives. */
+let nowPlaying: NowPlayingView = { kind: 'nothing' };
+let volumeHeld = false;
 
 function render(): void {
-  if (ui === null) return;
+  if (ui === null || volumeHeld) return;
   const state = ui;
   const { app } = state;
   const selected = app.profiles.find((p) => p.id === state.selectedId);
-  const onSettings = state.tab === 'settings';
+  const page =
+    state.tab === 'settings'
+      ? settingsPage(state, actions)
+      : state.tab === 'profile' && selected !== undefined
+        ? profileEditor(state, selected, actions)
+        : nowPlayingPage(state, actions);
   patch(
     main,
-    h(
-      'aside',
-      { class: 'sidebar' },
-      h('div', { class: 'brand' }, h('strong', {}, 'playapp'), h('span', { class: 'caption', role: 'status' }, app.trayStatus)),
-      profileNav(state, actions),
-      holdBar(state, actions),
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'nav-item settings',
-          'aria-current': onSettings ? 'page' : null,
-          onclick: () => actions.showTab('settings'),
-        },
-        'Settings',
-      ),
-    ),
+    sidebar(state, actions),
     h(
       'div',
       { class: 'content' },
       app.importNotice === null ? null : h('p', { class: 'notice' }, `Import failed: ${app.importNotice}`),
-      onSettings ? null : setupPanel(state),
-      onSettings
-        ? settingsPage(state, actions)
-        : selected === undefined
-          ? welcomePane(state)
-          : profileEditor(state, selected, actions),
+      state.tab === 'now' ? setupPanel(state) : null,
+      page,
     ),
   );
 }
+
+/** Between pushes, the progress bar and time move on their own, without a full render. */
+function tick(): void {
+  if (ui?.tab !== 'now' || nowPlaying.kind !== 'track' || !nowPlaying.isPlaying) return;
+  const elapsed = progressAt(nowPlaying, Date.now());
+  const bar = main.querySelector<HTMLProgressElement>('[data-key="np-progress"]');
+  const time = main.querySelector<HTMLElement>('[data-key="np-elapsed"]');
+  if (bar !== null) bar.value = elapsed;
+  if (time !== null) time.textContent = clock(elapsed);
+}
+
+let tintedArt: string | null = null;
+
+/** Tints the background with the album cover's average colour (D42); the cover itself is untouched. */
+function tint(art: string | null): void {
+  if (art === tintedArt) return;
+  tintedArt = art;
+  const rootStyle = document.documentElement.style;
+  if (art === null) {
+    rootStyle.removeProperty('--tint');
+    return;
+  }
+  const image = new Image();
+  image.onload = () => {
+    if (tintedArt !== art) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    const context = canvas.getContext('2d');
+    if (context === null) return;
+    context.drawImage(image, 0, 0, 16, 16);
+    const colour = averageColour(context.getImageData(0, 0, 16, 16).data);
+    if (colour !== null) rootStyle.setProperty('--tint', `rgb(${colour.r} ${colour.g} ${colour.b})`);
+  };
+  image.src = art;
+}
+
+function receiveNowPlaying(view: NowPlayingView): void {
+  nowPlaying = view;
+  tint(view.kind === 'track' ? view.art : null);
+  if (ui === null) return;
+  ui.nowPlaying = view;
+  render();
+}
+
+let lastAccount: AppState['account']['status'] | null = null;
 
 function receive(app: AppState): void {
   // CSSOM, not a style attribute: the CSP allows it. Without it, the CSS default blue is used.
@@ -71,11 +105,13 @@ function receive(app: AppState): void {
     const idle = { status: 'idle' } as const;
     ui = {
       app,
-      tab: 'profiles',
+      tab: 'now',
       selectedId: null,
       error: null,
       drafts: emptyDrafts(),
       confirmDelete: false,
+      creating: false,
+      pickerOpen: false,
       recent: idle,
       running: idle,
       runningAll: false,
@@ -83,6 +119,7 @@ function receive(app: AppState): void {
       playlists: idle,
       covers: {},
       lengths: {},
+      nowPlaying,
       test: idle,
       settingDrafts: {},
       settingErrors: {},
@@ -91,8 +128,23 @@ function receive(app: AppState): void {
     ui.app = app;
     const selectedId = selectedAfterChange(app.profiles, ui.selectedId);
     if (selectedId !== ui.selectedId) resetEditor(ui, selectedId);
+    if (ui.tab === 'profile' && ui.selectedId === null) ui.tab = 'now';
   }
+  // Once signed in (or in mock mode), load the playlists quietly: the profile cards get their covers (D42).
+  const status = app.account.status;
+  if (status !== lastAccount && (status === 'signedIn' || status === 'mock')) actions.loadPlaylists();
+  if (status === 'signedOut' && lastAccount === 'signedIn') clearPlaylists(ui);
+  lastAccount = status;
   render();
+}
+
+/** After sign-out: the playlists, covers and lengths belonged to that account. */
+function clearPlaylists(state: Ui): void {
+  coverRound++;
+  state.playlists = { status: 'idle' };
+  state.covers = {};
+  state.lengths = {};
+  state.pickerOpen = false;
 }
 
 function resetEditor(state: Ui, selectedId: number | null): void {
@@ -103,6 +155,7 @@ function resetEditor(state: Ui, selectedId: number | null): void {
   state.running = { status: 'idle' };
   state.runningAll = false;
   state.runningPage = 0;
+  state.pickerOpen = false;
   state.test = { status: 'idle' };
 }
 
@@ -182,7 +235,7 @@ const actions: Actions = {
   },
   open(profileId) {
     if (ui === null) return;
-    ui.tab = 'profiles';
+    ui.tab = profileId === null ? 'now' : 'profile';
     resetEditor(ui, profileId);
     render();
     window.scrollTo(0, 0);
@@ -204,6 +257,7 @@ const actions: Actions = {
     const created = await change('create', 'profiles:create', { name: ui?.drafts.newName ?? '' });
     if (!created.ok || ui === null) return;
     ui.drafts.newName = '';
+    ui.creating = false;
     actions.open(created.value.id);
   },
   async renameProfile() {
@@ -274,6 +328,42 @@ const actions: Actions = {
   async openPlaylist(uri) {
     await change('playlist', 'playlists:open', { uri });
   },
+  openPicker() {
+    if (ui === null) return;
+    ui.pickerOpen = true;
+    if (ui.playlists.status === 'idle' || ui.playlists.status === 'failed') actions.loadPlaylists();
+    else render();
+  },
+  showCreate(open) {
+    if (ui === null) return;
+    ui.creating = open;
+    if (!open && ui.error?.scope === 'create') ui.error = null;
+    render();
+    if (open) main.querySelector<HTMLInputElement>('[data-key="new-name"]')?.focus();
+  },
+  showRename(open) {
+    const profile = ui?.app.profiles.find((p) => p.id === selectedId());
+    if (ui === null || profile === undefined) return;
+    ui.drafts.rename = open ? profile.name : null;
+    if (!open && ui.error?.scope === 'profile') ui.error = null;
+    render();
+    if (open) main.querySelector<HTMLInputElement>('[data-key="rename"]')?.select();
+  },
+  async control(action) {
+    await change('player', 'player:control', { action });
+  },
+  async setVolume(percent) {
+    volumeHeld = false;
+    await change('player', 'player:volume', { percent });
+    render();
+  },
+  dragVolume(on) {
+    volumeHeld = on;
+    if (!on) render();
+  },
+  async openTrack() {
+    await change('player', 'nowplaying:open', undefined);
+  },
   async setPlaylist(choice) {
     const profileId = selectedId();
     if (ui === null || profileId === null) return;
@@ -284,6 +374,7 @@ const actions: Actions = {
     if ((await change('playlist', 'profiles:set-playlist', request)).ok && ui) {
       if (choice === undefined) ui.drafts.playlist = '';
       ui.test = { status: 'idle' }; // the last test was of the old playlist
+      ui.pickerOpen = false;
       render();
     }
   },
@@ -348,6 +439,9 @@ const actions: Actions = {
 };
 
 window.playapp.onStateChanged(receive);
-const first = await invoke('state:get', undefined);
+window.playapp.onNowPlaying(receiveNowPlaying);
+setInterval(tick, 1000);
+const [first, current] = await Promise.all([invoke('state:get', undefined), invoke('nowplaying:get', undefined)]);
+if (current.ok) receiveNowPlaying(current.value);
 if (first.ok) receive(first.value);
 else main.replaceChildren(h('p', { class: 'error' }, first.error.message));

@@ -4,18 +4,28 @@ import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS 
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, muted, nonNull } from './common.js';
 
-/** Timings, the ignore list, start with Windows and the Spotify account. */
+/** The Spotify account, start with Windows, timings and the ignore list: one card each (D42). */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
-  return h('section', {}, h('h1', {}, 'Settings'), timings(ui, act), ignoreList(ui, act), startup(ui, act), account(ui, act));
+  const card = (children: HTMLElement[]) => h('section', { class: 'card' }, ...children);
+  return h(
+    'section',
+    { class: 'page' },
+    h('h1', {}, 'Settings'),
+    card(account(ui, act)),
+    card(startup(ui, act)),
+    card(timings(ui, act)),
+    card(ignoreList(ui, act)),
+  );
 }
 
 function timings(ui: Ui, act: Actions): HTMLElement[] {
   const current = ui.app.settings;
   return [
     h('h2', {}, 'Timings'),
+    h('p', { class: 'lede' }, 'How long playapp waits before it switches the music.'),
     h(
       'form',
-      { class: 'panel', onsubmit: submit(() => act.saveSettings()) },
+      { class: 'fields', onsubmit: submit(() => act.saveSettings()) },
       SETTING_FIELDS.map((field) =>
         h(
           'div',
@@ -52,7 +62,7 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement[] {
   const { builtIn, explorerOverlays, ownProcess } = ui.app.neutral;
   return [
     h('h2', {}, 'Ignore list'),
-    muted('Focusing an ignored app never changes the music, and it never cancels a wait.'),
+    h('p', { class: 'lede' }, 'Focusing an ignored app never changes the music, and it never cancels a wait.'),
     ignoredApps.length === 0
       ? muted('Your ignore list is empty.')
       : h(
@@ -98,9 +108,10 @@ function startup(ui: Ui, act: Actions): HTMLElement[] {
   const { available, on } = ui.app.startup;
   return [
     h('h2', {}, 'Start with Windows'),
+    h('p', { class: 'lede' }, 'So it’s ready before you open your first app.'),
     h(
       'label',
-      { class: 'panel row' },
+      { class: 'row' },
       h('input', {
         type: 'checkbox',
         checked: on,
@@ -118,9 +129,10 @@ function account(ui: Ui, act: Actions): HTMLElement[] {
   const view = ui.app.account;
   return [
     h('h2', {}, 'Spotify account'),
+    h('p', { class: 'lede' }, 'The account playapp plays your playlists with.'),
     h(
       'div',
-      { class: 'panel row' },
+      { class: 'row' },
       h('span', {}, accountText(view)),
       canSignIn(view) ? h('button', { type: 'button', class: 'primary', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
       canSignOut(view) ? h('button', { type: 'button', onclick: () => act.signOut() }, 'Sign out') : null,

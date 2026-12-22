@@ -35,11 +35,11 @@ export function serveAppProtocol(distDir: string): void {
 }
 
 /**
- * The page is see-through (D38): Windows 11 22H2 (build 22621) and later show Mica behind it;
- * older versions get a plain colour that matches light or dark mode.
+ * The page is see-through glass (D42): Windows 11 22H2 (build 22621) and later show Acrylic behind it,
+ * always dark; older versions get a plain dark colour.
  */
-const MICA = Number(release().split('.')[2] ?? 0) >= 22621;
-const plainBackground = (): string => (nativeTheme.shouldUseDarkColors ? '#202020' : '#f3f3f3');
+const ACRYLIC = Number(release().split('.')[2] ?? 0) >= 22621;
+const PLAIN_BACKGROUND = '#111417';
 
 /** The one settings window: opened from the tray, focused again if it's already open. */
 export class SettingsWindow {
@@ -63,17 +63,18 @@ export class SettingsWindow {
       this.window.focus();
       return;
     }
+    nativeTheme.themeSource = 'dark'; // the window is always dark (D42), and so is its Acrylic
     const win = new BrowserWindow({
-      width: 960,
-      height: 680,
+      width: 1000,
+      height: 760,
       minWidth: 640,
       minHeight: 480,
       show: false,
-      title: 'playapp settings',
+      title: 'playapp',
       // The packaged exe already carries it; this covers `npm start` (D40).
       icon: path.join(app.getAppPath(), 'assets', 'icon.ico'),
       autoHideMenuBar: true,
-      ...(MICA ? { backgroundMaterial: 'mica' as const, backgroundColor: '#00000000' } : { backgroundColor: plainBackground() }),
+      ...(ACRYLIC ? { backgroundMaterial: 'acrylic' as const, backgroundColor: '#00000000' } : { backgroundColor: PLAIN_BACKGROUND }),
       webPreferences: {
         preload: path.join(this.distDir, 'preload', 'preload.cjs'),
         contextIsolation: true,
@@ -90,14 +91,11 @@ export class SettingsWindow {
     win.webContents.on('will-navigate', (event) => event.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.once('ready-to-show', () => win.show());
-    const onTheme = () => win.setBackgroundColor(plainBackground());
-    if (!MICA) nativeTheme.on('updated', onTheme);
     win.on('show', () => this.onVisible(true));
     win.on('restore', () => this.onVisible(true));
     win.on('minimize', () => this.onVisible(false));
     win.on('hide', () => this.onVisible(false));
     win.on('closed', () => {
-      nativeTheme.off('updated', onTheme);
       this.window = null;
       this.onVisible(false);
     });

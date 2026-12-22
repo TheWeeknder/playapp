@@ -2,7 +2,7 @@
  * The settings window's view logic, as pure functions with no DOM, so Vitest can test them.
  * The main process checks everything again: these only decide what to show.
  */
-import type { AccountView, AppChoice, PlaylistChoiceView, ProfileView, Request, SettingsView } from '../shared/ipc.js';
+import type { AccountView, AppChoice, AppState, PlaylistChoiceView, ProfileView, Request, SettingsView } from '../shared/ipc.js';
 import { SETTINGS_BOUNDS } from '../shared/limits.js';
 
 const key = (processName: string) => processName.toLowerCase();
@@ -242,7 +242,7 @@ export type SetupStep = { label: string; done: boolean };
 export function setupSteps(account: AccountView, profiles: readonly ProfileView[]): SetupStep[] {
   return [
     {
-      label: account.mode === 'mock' ? 'Sign in to Spotify (not needed in mock mode)' : 'Sign in to Spotify (Settings tab)',
+      label: account.mode === 'mock' ? 'Sign in to Spotify (not needed in mock mode)' : 'Sign in to Spotify (in Settings)',
       done: account.status === 'signedIn' || account.status === 'mock',
     },
     { label: 'Create a profile', done: profiles.length > 0 },
@@ -269,3 +269,68 @@ export function canSignOut(account: AccountView): boolean {
 /** Spotify can't be asked to show its account choice in this sign-in flow, so the user does it. */
 export const OTHER_ACCOUNT_NOTE =
   'To use another Spotify account: sign out here, sign out of Spotify in your browser, then sign in again.';
+
+/**
+ * The status dot under the playapp name (D42): playing (green, moving), running (green),
+ * held (amber: "Keep current music" or "Paused by you") or off (grey: signed out or a problem).
+ */
+export type StatusDot = 'playing' | 'running' | 'held' | 'off';
+
+const OFF_STATUSES = new Set([
+  'Signed out',
+  'Spotify not open',
+  'Premium required',
+  'Account not allowlisted',
+  'Not allowed right now',
+  'Error (see log)',
+]);
+
+export function statusDot(app: Pick<AppState, 'trayStatus' | 'hold'>): StatusDot {
+  if (app.hold.on || app.trayStatus === 'Paused by you') return 'held';
+  if (app.trayStatus.startsWith('Playing')) return 'playing';
+  if (OFF_STATUSES.has(app.trayStatus)) return 'off';
+  return 'running';
+}
+
+/** A profile without a cover shows its first letter on one of 6 colours, always the same for a name. */
+export function monogram(name: string): { letter: string; tone: number } {
+  let hash = 0;
+  for (const char of name.toLowerCase()) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  const letter = [...name.trim()][0]?.toUpperCase() ?? '?';
+  return { letter, tone: hash % 6 };
+}
+
+/** A song position as "1:12", or "1:02:03" past an hour (D43). */
+export function clock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const s = String(total % 60).padStart(2, '0');
+  const m = Math.floor(total / 60) % 60;
+  const hours = Math.floor(total / 3600);
+  return hours > 0 ? `${hours}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+/** Where the song is now: it moves on from `readAt` while playing, and never past its end. */
+export function progressAt(view: { progressMs: number; durationMs: number; readAt: number; isPlaying: boolean }, now: number): number {
+  const moved = view.isPlaying ? Math.max(0, now - view.readAt) : 0;
+  return Math.min(view.durationMs, view.progressMs + moved);
+}
+
+/**
+ * The average colour of an image's RGBA pixels, for the Now Playing background tint (D42). The
+ * artwork itself is never changed: only one colour is read from it. Transparent pixels don't count.
+ */
+export function averageColour(pixels: ArrayLike<number>): { r: number; g: number; b: number } | null {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let weight = 0;
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    const a = (pixels[i + 3] ?? 0) / 255;
+    r += (pixels[i] ?? 0) * a;
+    g += (pixels[i + 1] ?? 0) * a;
+    b += (pixels[i + 2] ?? 0) * a;
+    weight += a;
+  }
+  if (weight === 0) return null;
+  return { r: Math.round(r / weight), g: Math.round(g / weight), b: Math.round(b / weight) };
+}
