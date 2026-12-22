@@ -28,15 +28,15 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 ## 4. First use
 
-1. playapp has no main window. It runs as a small violet icon (its "tray icon": a window with a play triangle in front) among the icons next to the clock, at the bottom right of the screen. If you don't see it, click the **^** (Show hidden icons) arrow there. Right-click the icon for its menu.
-2. The first time, the settings window opens by itself with **four steps**:
-   1. **Sign in to Spotify:** click **Settings** at the bottom left of the window, then **Sign in to Spotify**. Your browser opens, so approve playapp there, then come back.
-   2. **Create a profile:** in the box on the left, type a name, such as "Focus", and click **Create**.
-   3. **Add an app to it:** click the profile on the left and add the app you use for that activity.
+1. playapp runs in the background as a small violet icon (its "tray icon": a window with a play triangle in front) among the icons next to the clock, at the bottom right of the screen. If you don't see it, click the **^** (Show hidden icons) arrow there. Right-click the icon for its menu.
+2. The first time, the playapp window opens by itself, with **four steps** at the top of its main page:
+   1. **Sign in to Spotify:** click **Sign in to Spotify** on the main page (it is also in **Settings**, at the bottom left). Your browser opens, so approve playapp there, then come back.
+   2. **Create a profile:** click **New profile** on the left, type a name, such as "Focus", and click **Create**.
+   3. **Add an app to it:** click the profile's card on the left and add the app you use for that activity.
       - **Recently focused** lists apps you've just used.
       - **Show running apps** lists apps with an open window, 10 at a time. **Show all running apps** lists everything, background programs included.
       - You can also type the app's program file name, such as `WINWORD.EXE` for Word.
-   4. **Pick a playlist for it:** click **Choose from my playlists**, or paste a Spotify playlist link.
+   4. **Pick a playlist for it:** click **Choose a playlist**, then **Use** next to the one you want, or paste a Spotify playlist link.
 
    Each step gets a ✓ when it's done. When all four have one, the box goes away.
 
@@ -44,8 +44,9 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 ## 5. Everyday use
 
+- **Now playing:** to open the window, right-click the tray icon and choose **Open settings**. Its main page shows the song that is playing, with its album cover, back, play/pause, next and volume. **Open Spotify** opens the song in Spotify. A moving green bar next to a profile means its playlist is playing.
 - **Switching between profiles:** if one profile's music is already playing, playapp waits about a minute before switching, so quick glances at other apps don't change the music. You can change both waits in **Settings**.
-- **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu.
+- **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu, or press play in the playapp window.
 - **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the bottom left of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
 - **Which device plays:** if Spotify is already playing on another device, such as your phone, playapp changes the playlist there. Otherwise it plays on this PC.
 - **Start with Windows:** in **Settings**, tick **Start playapp when I sign in to Windows**.
@@ -61,7 +62,7 @@ The tray menu's first line shows what playapp is doing.
 | "Spotify not open" or "Open the Spotify app on this PC" | Start the Spotify desktop app on this PC, then try again. |
 | "Premium required" | Playback needs Spotify Premium. |
 | "Signed out" | Sign in again in **Settings**. Spotify asks for this about every 6 months. |
-| "Paused by you" | You changed the music yourself. playapp waits 5 minutes, or choose **Resume auto-switching** in the tray menu. |
+| "Paused by you" | You changed the music yourself. playapp waits 5 minutes, or choose **Resume auto-switching** in the tray menu, or press play in the playapp window. |
 | The music doesn't change | Check the app is in a profile and the profile isn't marked "inactive". Also check that **Keep current music** isn't on. |
 
 If you need help, the details are in a log file. To find it, type `%APPDATA%\playapp` into the address bar of File Explorer and open `playapp.log`. It names the apps you switch to, but never window titles or your Spotify sign-in.
