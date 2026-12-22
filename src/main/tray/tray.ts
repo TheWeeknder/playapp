@@ -20,7 +20,7 @@ export type AppTray = {
 };
 
 /**
- * The tray icon: tooltip + menu with a status line, Open settings, Sign in, Keep current music
+ * The tray icon: tooltip + menu with a status line, Open playapp, Sign in, Keep current music
  * (or, while it's on, its status and "Let playapp switch again"), Resume and Quit.
  */
 export function createTray(actions: TrayActions): AppTray {
@@ -50,7 +50,7 @@ export function createTray(actions: TrayActions): AppTray {
         { label: status, enabled: false },
         ...(hold === null ? [] : [{ label: hold, enabled: false }]),
         { type: 'separator' },
-        { label: 'Open settings', click: actions.onOpenSettings },
+        { label: 'Open playapp', click: actions.onOpenSettings },
         { label: 'Sign in to Spotify', click: actions.onSignIn },
         ...holdItems(),
         { type: 'separator' },

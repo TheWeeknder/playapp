@@ -17,8 +17,8 @@ describe('resolveAppUrl', () => {
     });
     expect(resolveAppUrl('app://settings/renderer/settings.css', root)?.mime).toBe('text/css; charset=utf-8');
     expect(resolveAppUrl('app://settings/shared/ipc.js', root)?.file).toBe(path.join(root, 'shared', 'ipc.js'));
-    expect(resolveAppUrl('app://settings/renderer/spotify-logo-black.svg', root)).toEqual({
-      file: path.join(root, 'renderer', 'spotify-logo-black.svg'),
+    expect(resolveAppUrl('app://settings/renderer/spotify-logo-white.svg', root)).toEqual({
+      file: path.join(root, 'renderer', 'spotify-logo-white.svg'),
       mime: 'image/svg+xml',
     });
   });
