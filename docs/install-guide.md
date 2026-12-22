@@ -44,7 +44,7 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 
 ## 5. Everyday use
 
-- **Now playing:** to open the window, click the tray icon (or right-click it and choose **Open playapp**). Its main page shows the song that is playing, with its album cover, back, play/pause, next and volume. **Open Spotify** opens the song in Spotify. A moving green bar next to a profile means its playlist is playing.
+- **Now playing:** to open the window, click the tray icon (or right-click it and choose **Open playapp**). Its main page shows the song that is playing, with its album cover, back, play/pause, next and volume. **Open Spotify** opens the song in Spotify. A moving green bar next to a profile means its playlist is playing. A small player at the bottom left shows the song on every other page.
 - **Switching between profiles:** if one profile's music is already playing, playapp waits about a minute before switching, so quick glances at other apps don't change the music. You can change both waits in **Settings**.
 - **Changing the music yourself:** if you pick something else in Spotify, playapp leaves it alone for 5 minutes ("Paused by you"). To let it switch again sooner, choose **Resume auto-switching** in the tray menu, or press play in the playapp window.
 - **Keep current music:** while you're reading or researching, choose **Keep current music** in the tray menu or at the bottom left of the window. Pick 30 minutes, 1 hour, 2 hours or **Until I turn it off**. To end it early, choose **Let playapp switch again**.
