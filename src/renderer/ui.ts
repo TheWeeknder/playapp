@@ -37,6 +37,8 @@ export type Ui = {
   playlists: Loadable<PlaylistChoiceView[]>;
   /** Covers as data: URLs by playlist URI, null when none could be loaded (D41). In memory only. */
   covers: Record<string, string | null>;
+  /** Playlist lengths in ms by URI, null when unknown; missing while loading (D44). In memory only. */
+  lengths: Record<string, number | null>;
   /** The open profile's last test playback: the tray-style status, e.g. "Playing". */
   test: Loadable<string>;
   /** Typed timings, until saved; a missing key shows the current value. */

@@ -48,6 +48,7 @@ let runningAsked: boolean[];
 let remembered: { uri: string; cover: string | null }[][];
 let opened: string[];
 let controls: string[];
+let lengthLists: string[][];
 let playPresses: number;
 let soonCalls: number;
 let nowView: NowPlayingView;
@@ -76,6 +77,7 @@ beforeEach(() => {
   remembered = [];
   opened = [];
   controls = [];
+  lengthLists = [];
   playPresses = 0;
   soonCalls = 0;
   nowView = { kind: 'nothing' };
@@ -111,10 +113,14 @@ beforeEach(() => {
       runningAsked.push(all);
       return ['Code.exe', 'ShellHost.exe', 'Slack.exe', 'Electron.exe'];
     },
-    playlists: { listPlaylists: async () => playlistResult },
+    playlists: { listPlaylists: async () => playlistResult, playlistLength: async () => null },
     covers: {
       remember: (playlists) => void remembered.push([...playlists]),
       dataUrl: async (uri) => (uri === URI ? 'data:image/jpeg;base64,AQID' : null),
+    },
+    lengths: {
+      remember: (uris) => void lengthLists.push([...uris]),
+      get: async (uri) => (uri === URI ? 123_000 : null),
     },
     nowPlaying: { current: () => nowView, soon: () => void soonCalls++ },
     player: {
@@ -207,6 +213,7 @@ describe('validators', () => {
     ['playlists:open', { uri: 'spotify:album:AbCdEfGhIjKlMnOpQrSt12' }, 'is not a Spotify playlist'],
     ['player:control', { action: 'shuffle' }, '"action" must be previous, next, pause, play'],
     ['player:control', {}, '"action" is missing'],
+    ['playlists:length', { uri: 7 }, '"uri" must be text'],
     ['player:volume', { percent: 101 }, '"percent" must be a whole number from 0 to 100'],
     ['player:volume', { percent: 50.5 }, '"percent" must be a whole number'],
     ['player:volume', { percent: '50' }, '"percent" must be a whole number'],
@@ -294,6 +301,8 @@ describe('handlers', () => {
     changes = 0;
     expect(await value(handlers['playlists:list'](undefined))).toEqual([{ uri: URI, name: 'Deep work', trackCount: 3, hasCover: true }]);
     expect(remembered).toEqual([[{ uri: URI, name: 'Deep work', trackCount: 3, cover: COVER }]]);
+    expect(lengthLists).toEqual([[URI]]);
+    expect(await value(handlers['playlists:length']({ uri: URI }))).toBe(123_000);
     expect(changes).toBe(1);
     const state = await value(handlers['state:get'](undefined));
     expect(state.profiles[0]?.playlist?.name).toBe('Deep work');
@@ -395,6 +404,7 @@ describe('handlers', () => {
       'apps:running': { all: true },
       'player:control': { action: 'next' },
       'player:volume': { percent: 40 },
+      'playlists:length': { uri: URI },
       'playlists:cover': { uri: URI },
       'playlists:open': { uri: URI },
       'profiles:delete': { profileId: p.id },

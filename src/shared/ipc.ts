@@ -122,6 +122,8 @@ export interface IpcApi {
   'playlists:list': { request: undefined; response: PlaylistChoiceView[] };
   /** The cover of a playlist from the last list, as a data: URL, or null (D41). */
   'playlists:cover': { request: { uri: string }; response: string | null };
+  /** A playlist's total length in ms, or null (D44). */
+  'playlists:length': { request: { uri: string }; response: number | null };
   /** Opens the playlist in the Spotify app (D41). */
   'playlists:open': { request: { uri: string }; response: null };
   /** The latest Now Playing view; the window also gets each new one as a push (D43). */
@@ -160,6 +162,7 @@ export const CHANNELS = [
   'apps:running',
   'playlists:list',
   'playlists:cover',
+  'playlists:length',
   'playlists:open',
   'nowplaying:get',
   'nowplaying:open',

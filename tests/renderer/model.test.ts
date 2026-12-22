@@ -20,7 +20,8 @@ import {
   setupSteps,
   showSetup,
   sortProfiles,
-  trackCountText,
+  playlistDetails,
+  durationText,
 } from '../../src/renderer/model.js';
 
 const profile = (id: number, name: string, apps: string[] = [], playlist: ProfileView['playlist'] = null) => ({
@@ -98,10 +99,22 @@ describe('playlist picker', () => {
     expect(filterPlaylists(playlists, 'jazz')).toEqual([]);
   });
 
-  it('shows the track count when known', () => {
-    expect(trackCountText(1)).toBe('1 track');
-    expect(trackCountText(36)).toBe('36 tracks');
-    expect(trackCountText(null)).toBe('');
+  it('shows the song count and the length when known (D44)', () => {
+    expect(playlistDetails(1, 3 * 60_000)).toBe('1 song · 3 minutes');
+    expect(playlistDetails(35, (4 * 60 + 7) * 60_000 + 59_000)).toBe('35 songs · 4 hours, 7 minutes');
+    expect(playlistDetails(36, undefined)).toBe('36 songs · …');
+    expect(playlistDetails(36, null)).toBe('36 songs');
+    expect(playlistDetails(0, 0)).toBe('0 songs');
+    expect(playlistDetails(null, null)).toBe('');
+  });
+
+  it('writes lengths in hours and minutes', () => {
+    expect(durationText(59_000)).toBe('Under a minute');
+    expect(durationText(60_000)).toBe('1 minute');
+    expect(durationText(26 * 60_000)).toBe('26 minutes');
+    expect(durationText(60 * 60_000)).toBe('1 hour');
+    expect(durationText(61 * 60_000)).toBe('1 hour, 1 minute');
+    expect(durationText(7 * 3_600_000 + 3 * 60_000)).toBe('7 hours, 3 minutes');
   });
 });
 

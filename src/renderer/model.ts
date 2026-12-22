@@ -114,8 +114,26 @@ export function isSpotifyPlaylist(uri: string): boolean {
   return /^spotify:playlist:[A-Za-z0-9]{22}$/.test(uri);
 }
 
-export function trackCountText(count: number | null): string {
-  return count === null ? '' : plural(count, 'track');
+/** A length as "4 hours, 7 minutes", "26 minutes" or "Under a minute" (D44). */
+export function durationText(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes === 0) return 'Under a minute';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return plural(rest, 'minute');
+  return rest === 0 ? plural(hours, 'hour') : `${plural(hours, 'hour')}, ${plural(rest, 'minute')}`;
+}
+
+/**
+ * A picker row's details: "35 songs · 4 hours, 7 minutes". `lengthMs`: undefined while loading
+ * ("…"), null when unknown (left out).
+ */
+export function playlistDetails(trackCount: number | null, lengthMs: number | null | undefined): string {
+  const parts = [
+    trackCount === null ? null : plural(trackCount, 'song'),
+    lengthMs === undefined ? '…' : lengthMs === null || lengthMs === 0 ? null : durationText(lengthMs),
+  ];
+  return parts.filter((p) => p !== null).join(' · ');
 }
 
 /** The name to send for a rename, or null when nothing would change. */

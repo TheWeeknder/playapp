@@ -10,7 +10,7 @@ import {
   isSpotifyPlaylist,
   pageOf,
   playlistLabel,
-  trackCountText,
+  playlistDetails,
 } from '../model.js';
 import type { Actions, Loadable, Ui } from '../ui.js';
 import { errorFor, muted, nonNull } from './common.js';
@@ -266,7 +266,7 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
               'li',
               {},
               cover(ui.covers[p.uri]),
-              h('span', { class: 'grow' }, h('span', {}, p.name), h('span', { class: 'muted' }, trackCountText(p.trackCount))),
+              h('span', { class: 'grow' }, h('span', {}, p.name), h('span', { class: 'muted' }, playlistDetails(p.trackCount, ui.lengths[p.uri]))),
               // Spotify asks that covers link back to the playlist (D41); mock playlists have none.
               isSpotifyPlaylist(p.uri)
                 ? h(

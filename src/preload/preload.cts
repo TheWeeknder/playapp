@@ -22,6 +22,7 @@ const CHANNELS = [
   'apps:running',
   'playlists:list',
   'playlists:cover',
+  'playlists:length',
   'playlists:open',
   'nowplaying:get',
   'nowplaying:open',

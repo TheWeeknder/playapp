@@ -26,4 +26,8 @@ export class MockProvider implements MusicProvider, PlaylistSource {
   async listPlaylists(): Promise<PlaylistListResult> {
     return { ok: true, playlists: MOCK_PLAYLISTS.map((p) => ({ ...p, cover: null })) }; // no covers: placeholders show
   }
+
+  async playlistLength(): Promise<number | null> {
+    return null; // no lengths in mock mode
+  }
 }

@@ -28,6 +28,8 @@ type Failure = Extract<PlayResult, { outcome: 'failed' }>;
 
 /** At most 40 pages of 50 (2000 playlists), so a bad `next` can never loop forever. */
 const MAX_PLAYLIST_PAGES = 40;
+/** A playlist's length reads at most 20 pages of 100 songs (D44). */
+const MAX_LENGTH_PAGES = 20;
 
 /**
  * Plays playlists in the Spotify desktop app through the Web API, following Spike B's rules:
@@ -118,6 +120,43 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
     }
     this.log(`spotify: ${playlists.length} playlist(s) listed, ${this.api.calls - before} API call(s)`);
     return { ok: true, playlists };
+  }
+
+  /**
+   * A playlist's total length in ms (D44), or null when it can't be read. 1 call per 100 songs,
+   * at most MAX_LENGTH_PAGES. Asks only for the durations; if Spotify refuses that filter, the
+   * first page is asked again without it. Entries are `item` now (`track` is deprecated).
+   */
+  async playlistLength(uri: string): Promise<number | null> {
+    if (!this.auth.isSignedIn()) return null;
+    const id = normalizePlaylist(uri).slice('spotify:playlist:'.length);
+    const base = `/playlists/${id}/items?limit=100`;
+    const filter = `&fields=${encodeURIComponent('next,items(item(duration_ms),track(duration_ms))')}`;
+    let total = 0;
+    let path: string | null = base + filter;
+    try {
+      for (let page = 0; path !== null && page < MAX_LENGTH_PAGES; page++) {
+        let data: unknown;
+        try {
+          ({ data } = await this.api.request('GET', path));
+        } catch (error) {
+          if (page > 0 || path !== base + filter) throw error;
+          path = base;
+          ({ data } = await this.api.request('GET', path));
+        }
+        const body = (data ?? {}) as { items?: unknown; next?: unknown };
+        for (const entry of Array.isArray(body.items) ? body.items : []) {
+          const e = entry as { item?: { duration_ms?: unknown } | null; track?: { duration_ms?: unknown } | null } | null;
+          const ms = e?.item?.duration_ms ?? e?.track?.duration_ms;
+          if (typeof ms === 'number' && ms > 0) total += ms;
+        }
+        path = typeof body.next === 'string' ? apiPath(body.next) : null;
+      }
+    } catch (error) {
+      this.log(`spotify: playlist length unavailable (${failureOf(error).reason})`);
+      return null;
+    }
+    return total;
   }
 
   private async switchTo(uri: string, force: boolean): Promise<PlayResult> {

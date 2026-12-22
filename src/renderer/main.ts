@@ -82,6 +82,7 @@ function receive(app: AppState): void {
       runningPage: 0,
       playlists: idle,
       covers: {},
+      lengths: {},
       test: idle,
       settingDrafts: {},
       settingErrors: {},
@@ -149,13 +150,23 @@ function renderSoon(): void {
   }, 50);
 }
 
-/** Asks for each cover; the main process downloads at most 4 at a time (D41). */
+/**
+ * Asks for each cover, then each length; the main process reads at most 4 covers (D41) and
+ * 2 lengths (D44) at a time.
+ */
 function loadCovers(playlists: PlaylistChoiceView[], round: number): void {
   for (const p of playlists) {
     if (!p.hasCover) continue;
     void invoke('playlists:cover', { uri: p.uri }).then((result) => {
       if (ui === null || round !== coverRound) return;
       ui.covers[p.uri] = result.ok ? result.value : null;
+      renderSoon();
+    });
+  }
+  for (const p of playlists) {
+    void invoke('playlists:length', { uri: p.uri }).then((result) => {
+      if (ui === null || round !== coverRound) return;
+      ui.lengths[p.uri] = result.ok ? result.value : null;
       renderSoon();
     });
   }
@@ -246,7 +257,10 @@ const actions: Actions = {
     render();
   },
   loadPlaylists() {
-    if (ui) ui.covers = {};
+    if (ui) {
+      ui.covers = {};
+      ui.lengths = {};
+    }
     const round = ++coverRound; // covers still coming from an earlier list are dropped
     void load(
       () => invoke('playlists:list', undefined),

@@ -64,6 +64,7 @@ export const VALIDATORS: Validators = {
   },
   'playlists:list': none,
   'playlists:cover': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
+  'playlists:length': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
   'playlists:open': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
   'nowplaying:get': none,
   'nowplaying:open': none,

@@ -425,3 +425,48 @@ describe('SpotifyPlayer (D43)', () => {
     expect(signedOut.api.calls).toBe(0);
   });
 });
+
+describe('SpotifyProvider.playlistLength (D44)', () => {
+  const ID = 'AAAAAAAAAAAAAAAAAAAAAA';
+  const URI = `spotify:playlist:${ID}`;
+  const FIELDS = `&fields=${encodeURIComponent('next,items(item(duration_ms),track(duration_ms))')}`;
+  const FIRST = `GET /playlists/${ID}/items?limit=100${FIELDS}`;
+  const NEXT_URL = `https://api.spotify.com/v1/playlists/${ID}/items?offset=100&limit=100`;
+  const items = (next: string | null, ...ms: (number | null)[]): Reply => ({
+    status: 200,
+    // `item` now, `track` in older answers; null entries and missing durations are skipped.
+    body: { next, items: ms.map((d, i) => (d === null ? null : i % 2 ? { track: { duration_ms: d } } : { item: { duration_ms: d } })) },
+  });
+
+  it('adds up every page, following next', async () => {
+    const { provider, requests } = setup({
+      [FIRST]: [items(NEXT_URL, 1000, 2000, null)],
+      [`GET /playlists/${ID}/items?offset=100&limit=100`]: [items(null, 3000)],
+    });
+    expect(await provider.playlistLength(URI)).toBe(6000);
+    expect(requests).toHaveLength(2);
+  });
+
+  it('asks the first page again without the filter if Spotify refuses it', async () => {
+    const { provider, requests } = setup({
+      [FIRST]: [error(400, 'Invalid fields')],
+      [`GET /playlists/${ID}/items?limit=100`]: [items(null, 5000)],
+    });
+    expect(await provider.playlistLength(URI)).toBe(5000);
+    expect(requests).toEqual([FIRST, `GET /playlists/${ID}/items?limit=100`]);
+  });
+
+  it('stops after 20 pages, and gives null on a failure or when signed out', async () => {
+    const replies = Array.from({ length: 21 }, () => items(`https://api.spotify.com/v1/playlists/${ID}/items?limit=100${FIELDS}`, 1000));
+    const capped = setup({ [FIRST]: replies });
+    expect(await capped.provider.playlistLength(URI)).toBe(20_000);
+    expect(capped.api.calls).toBe(20);
+
+    const failing = setup({ [FIRST]: [error(404, 'Not found')], [`GET /playlists/${ID}/items?limit=100`]: [error(404, 'Not found')] });
+    expect(await failing.provider.playlistLength(URI)).toBeNull();
+
+    const signedOut = setup({}, null);
+    expect(await signedOut.provider.playlistLength(URI)).toBeNull();
+    expect(signedOut.api.calls).toBe(0);
+  });
+});

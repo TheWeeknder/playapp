@@ -17,6 +17,7 @@ import { createHandlers } from './ipc/handlers.js';
 import { registerIpc } from './ipc/register.js';
 import { log, logToFile } from './log.js';
 import { Covers } from './music/covers.js';
+import { PlaylistLengths } from './music/lengths.js';
 import { MockProvider } from './music/mock-provider.js';
 import type { MusicProvider, PlaylistSource } from './music/music-provider.js';
 import { SpotifyAuth } from './music/spotify/auth.js';
@@ -90,6 +91,7 @@ async function main(): Promise<void> {
 
   serveAppProtocol(distDir);
   const covers = new Covers(fetch); // in memory only (D41)
+  const lengths = new PlaylistLengths((uri) => music.provider.playlistLength(uri)); // in memory only (D44)
   const nowPlaying = new NowPlaying({
     player: music.player,
     art: (url) => covers.artDataUrl(url),
@@ -195,6 +197,7 @@ async function main(): Promise<void> {
       runningApps: (all) => (all ? listRunningApps() : listWindowedApps()),
       playlists: music.provider,
       covers,
+      lengths,
       openInSpotify: (uri) => shell.openExternal(uri),
       nowPlaying,
       player: music.player,
@@ -208,6 +211,7 @@ async function main(): Promise<void> {
       },
       signOut: async () => {
         covers.clear(); // they belong to the account that signed out
+        lengths.remember([]);
         stateHub.setStatus(await music.signOut());
         nowPlaying.soon(0);
       },

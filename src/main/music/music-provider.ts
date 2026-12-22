@@ -25,6 +25,8 @@ export type PlaylistListResult =
 /** The user's playlists, for the playlist picker. */
 export interface PlaylistSource {
   listPlaylists(): Promise<PlaylistListResult>;
+  /** Total length in ms (D44), or null when unknown. */
+  playlistLength(uri: string): Promise<number | null>;
 }
 
 /** Something that can start a playlist. The core never talks to it directly; index.ts does. */

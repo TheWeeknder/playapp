@@ -18,6 +18,7 @@ import type { ProfileService } from '../data/profile-service.js';
 import type { SettingsService } from '../data/settings-service.js';
 import { ValidationError } from '../data/validation.js';
 import type { Covers } from '../music/covers.js';
+import type { PlaylistLengths } from '../music/lengths.js';
 import type { FailReason, PlaylistSource, PlayResult } from '../music/music-provider.js';
 import type { PlayerSource } from '../music/spotify/player.js';
 import type { NowPlaying } from '../now-playing.js';
@@ -35,6 +36,8 @@ export type HandlerDeps = {
   playlists: PlaylistSource;
   /** Playlist covers, in memory only (D41). */
   covers: Pick<Covers, 'remember' | 'dataUrl'>;
+  /** Playlist lengths, in memory only (D44). */
+  lengths: Pick<PlaylistLengths, 'remember' | 'get'>;
   /** Opens a `spotify:playlist:<id>` or `spotify:track:<id>` URI in the Spotify app. */
   openInSpotify: (uri: string) => Promise<void>;
   /** Now Playing (D43). */
@@ -175,10 +178,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       // Refresh the cached names of linked playlists (display only, never logged).
       if (profiles.refreshPlaylistNames(result.playlists) > 0) deps.changed();
       deps.covers.remember(result.playlists);
+      deps.lengths.remember(result.playlists.map((p) => p.uri));
       // The window gets only whether there's a cover, never its URL.
       return result.playlists.map(({ uri, name, trackCount, cover }) => ({ uri, name, trackCount, hasCover: cover !== null }));
     }),
     'playlists:cover': handler('playlists:cover', ({ uri }) => deps.covers.dataUrl(uri)),
+    'playlists:length': handler('playlists:length', ({ uri }) => deps.lengths.get(uri)),
     'playlists:open': handler('playlists:open', async ({ uri }) => {
       let spotifyUri: string;
       try {
