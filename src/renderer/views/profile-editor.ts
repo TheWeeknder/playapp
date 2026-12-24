@@ -3,6 +3,7 @@ import { PLAYLIST_INPUT_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../sh
 import { h, inputValue, submit } from '../dom.js';
 import {
   appCandidates,
+  appFile,
   appLabel,
   type Candidate,
   candidateNote,
@@ -94,7 +95,7 @@ function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
             const label = appLabel(app, profile.appNames[app]);
             return h(
               'li',
-              { class: 'chip app', title: app },
+              { class: 'chip app', title: appFile(app) },
               h('span', {}, label),
               h('button', { type: 'button', class: 'remove', 'aria-label': `Remove ${label}`, onclick: () => act.removeApp(app) }, '×'),
             );
@@ -209,7 +210,7 @@ function candidateList(items: Candidate[], act: Actions): HTMLElement {
           'span',
           { class: 'grow' },
           h('span', { class: 'title' }, appLabel(item.processName, item.description)),
-          h('span', { class: 'muted' }, item.processName),
+          h('span', { class: 'muted' }, appFile(item.processName)),
         ),
         note === null
           ? h('button', { type: 'button', onclick: () => act.addApp(item.processName) }, 'Add')

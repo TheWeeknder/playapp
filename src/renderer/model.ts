@@ -13,6 +13,7 @@ import type {
   SettingsView,
 } from '../shared/ipc.js';
 import { SETTINGS_BOUNDS } from '../shared/limits.js';
+import { webAppBrowser } from '../shared/web-app.js';
 
 const key = (processName: string) => processName.toLowerCase();
 
@@ -51,6 +52,12 @@ export type CandidateState =
   | { kind: 'ignored' };
 
 export type Candidate = AppChoice & { state: CandidateState };
+
+/** The small text under an app's name: its program file, or a web app's browser (D56). */
+export function appFile(processName: string): string {
+  const browser = webAppBrowser(processName);
+  return browser === null ? processName : `Web app in ${browser}`;
+}
 
 /** What an app is called on screen (D52): its official name, or its file name without ".exe". */
 export function appLabel(processName: string, name: string | null | undefined): string {

@@ -3,6 +3,7 @@ import type { ProfileView, SettingsView } from '../../src/shared/ipc.js';
 import {
   accountText,
   appCandidates,
+  appFile,
   appLabel,
   canSignIn,
   canSignOut,
@@ -371,6 +372,14 @@ describe('the Now Playing box (D46)', () => {
     expect(miniPlayerShown('profile', { kind: 'nothing' })).toBe(false);
     expect(miniPlayerShown('profile', { kind: 'other', isPlaying: true })).toBe(false);
     expect(miniPlayerShown('settings', { kind: 'unavailable', problem: 'signedOut' })).toBe(false);
+  });
+});
+
+describe('appFile (D56)', () => {
+  it("shows a program's file, and a web app's browser instead of its long key", () => {
+    expect(appFile('Code.exe')).toBe('Code.exe');
+    expect(appFile('msedge.exe')).toBe('msedge.exe');
+    expect(appFile('example.com-1A2B3C4D_abc!App@msedge.exe')).toBe('Web app in msedge.exe');
   });
 });
 
