@@ -68,8 +68,9 @@ if (!app.requestSingleInstanceLock()) {
 async function main(): Promise<void> {
   const dataDir = app.getPath('userData');
   // Windows shows toasts only for an app ID that a Start menu shortcut carries (D45): the installer's,
-  // the electron-builder appId. `npm start` borrows it, so its toasts show only where playapp is installed.
-  app.setAppUserModelId('dev.playapp.app');
+  // the electron-builder appId. `npm start` has its own (D55): Electron makes an Electron.lnk with the
+  // ID in use, and with the installed app's ID, that app's toasts would show Electron's icon and name.
+  app.setAppUserModelId(app.isPackaged ? 'dev.playapp.app' : 'dev.playapp.app.dev');
   // .env and skeleton.config.json: the repo root in dev, the userData folder when packaged.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const distDir = path.join(app.getAppPath(), 'dist');
