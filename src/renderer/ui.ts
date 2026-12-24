@@ -34,6 +34,8 @@ export type Ui = {
   creating: boolean;
   /** The playlist picker is open on the profile page. */
   pickerOpen: boolean;
+  /** The Apps box shows its lists of apps to add (D54). */
+  appPickerOpen: boolean;
   recent: Loadable<AppChoice[]>;
   running: Loadable<AppChoice[]>;
   /** What the Running now list shows (D39): every process or windowed apps, and its page. */
@@ -65,6 +67,8 @@ export type Actions = {
   showRename(open: boolean): void;
   renameProfile(): void;
   deleteProfile(): void;
+  /** Opens the lists of apps to add, with fresh recent apps, or closes them (D54). */
+  showAppPicker(open: boolean): void;
   /** Without a name: the typed one. */
   addApp(processName?: string): void;
   removeApp(processName: string): void;

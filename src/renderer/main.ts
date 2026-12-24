@@ -115,6 +115,7 @@ function receive(app: AppState): void {
       confirmDelete: false,
       creating: false,
       pickerOpen: false,
+      appPickerOpen: false,
       recent: idle,
       running: idle,
       runningAll: false,
@@ -155,11 +156,18 @@ function resetEditor(state: Ui, selectedId: number | null): void {
   state.drafts = { ...emptyDrafts(), newName: state.drafts.newName };
   state.confirmDelete = false;
   state.error = null;
+  closeAppPicker(state);
+  state.pickerOpen = false;
+  state.test = { status: 'idle' };
+}
+
+function closeAppPicker(state: Ui): void {
+  state.appPickerOpen = false;
   state.running = { status: 'idle' };
   state.runningAll = false;
   state.runningPage = 0;
-  state.pickerOpen = false;
-  state.test = { status: 'idle' };
+  state.drafts.appName = '';
+  if (state.error?.scope === 'apps') state.error = null;
 }
 
 /** Never rejects: a broken IPC call becomes an error the user can read. */
@@ -242,14 +250,6 @@ const actions: Actions = {
     resetEditor(ui, profileId);
     render();
     window.scrollTo(0, 0);
-    if (profileId !== null) {
-      void load(
-        () => invoke('apps:recent', undefined),
-        (value) => {
-          if (ui) ui.recent = value;
-        },
-      );
-    }
   },
   draft(key, value, rerender = false) {
     if (ui === null) return;
@@ -282,6 +282,21 @@ const actions: Actions = {
       return;
     }
     if ((await change('profile', 'profiles:delete', { profileId })).ok) actions.open(null);
+  },
+  showAppPicker(open) {
+    if (ui === null) return;
+    if (!open) {
+      closeAppPicker(ui);
+      render();
+      return;
+    }
+    ui.appPickerOpen = true;
+    void load(
+      () => invoke('apps:recent', undefined),
+      (value) => {
+        if (ui) ui.recent = value;
+      },
+    );
   },
   async addApp(processName) {
     const profileId = selectedId();

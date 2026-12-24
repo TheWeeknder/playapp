@@ -101,26 +101,50 @@ function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
           }),
         ),
     h(
+      'div',
+      { class: 'row' },
+      h(
+        'button',
+        {
+          type: 'button',
+          class: ui.appPickerOpen ? null : 'primary',
+          'data-key': 'app-picker',
+          'aria-expanded': String(ui.appPickerOpen),
+          onclick: () => act.showAppPicker(!ui.appPickerOpen),
+        },
+        ui.appPickerOpen ? 'Done' : 'Add apps',
+      ),
+    ),
+    errorFor(ui, 'apps'),
+    ui.appPickerOpen ? appPicker(ui, profile, act) : null,
+  );
+}
+
+/** The apps to add (D54): recent ones, running ones, or a typed program file. Stays open after each Add. */
+function appPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
+  return h(
+    'div',
+    { class: 'picker' },
+    h('h3', {}, 'Recently focused'),
+    candidates(ui, profile, ui.recent, act, 'None yet. Switch to the app you want, then open this list again.'),
+    h('h3', {}, 'Running now'),
+    ui.running.status === 'idle'
+      ? h('button', { type: 'button', onclick: () => act.loadRunning(false) }, 'Show running apps')
+      : runningNow(ui, profile, act),
+    h(
       'form',
       { class: 'row', onsubmit: submit(() => act.addApp()) },
       h('input', {
         type: 'text',
         'data-key': 'app-name',
         'aria-label': 'Program file name',
-        placeholder: 'Program file, such as Code.exe',
+        placeholder: 'Or type a program file, such as Code.exe',
         maxlength: PROCESS_NAME_MAX,
         value: ui.drafts.appName,
         oninput: (e) => act.draft('appName', inputValue(e)),
       }),
-      h('button', { type: 'submit', class: 'primary' }, 'Add'),
+      h('button', { type: 'submit' }, 'Add'),
     ),
-    errorFor(ui, 'apps'),
-    h('h3', {}, 'Recently focused'),
-    candidates(ui, profile, ui.recent, act, 'None yet. Switch to the app you want, then come back here.'),
-    h('h3', {}, 'Running now'),
-    ui.running.status === 'idle'
-      ? h('button', { type: 'button', onclick: () => act.loadRunning(false) }, 'Show running apps')
-      : runningNow(ui, profile, act),
   );
 }
 

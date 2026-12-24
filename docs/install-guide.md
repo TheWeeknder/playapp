@@ -46,9 +46,9 @@ Click **New profile**, type a name such as "Focus", and click **Create**.
 
 ![The New profile box](images/new-profile.png)
 
-Click the profile, then click **Add** next to the apps you use for it:
+Click the profile, then **Add apps**. Click **Add** next to each app you use for it, then **Done**:
 
-- **Recently focused** shows apps you've just used. If yours isn't there, switch to it for a moment, then come back.
+- **Recently focused** shows apps you've just used. If yours isn't there, click **Done**, switch to it for a moment, then click **Add apps** again.
 - **Show running apps** shows apps that are open now. Use **Reload** after you open another one.
 
 ![Adding apps to a profile](images/add-app.png)
