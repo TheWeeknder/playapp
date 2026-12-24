@@ -38,7 +38,7 @@ The first time, the window opens by itself with four steps to do. Each gets a âœ
 
 Click **Sign in to Spotify**. Your browser opens. Click **Agree**, then come back to playapp.
 
-![Spotify's Agree page](images/spotify-approve.png)
+<!-- ![Spotify's Agree page](images/spotify-approve.png) -->
 
 ### 4. Make a profile and add apps
 
