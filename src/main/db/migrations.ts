@@ -63,6 +63,14 @@ export const MIGRATIONS: readonly Migration[] = [
       UPDATE settings SET manual_override_ms = 60000 WHERE id = 1 AND manual_override_ms = 300000;
     `,
   },
+  {
+    version: 3,
+    // D52: each linked app's official name (the exe's file description), for display only.
+    sql: `
+      ALTER TABLE profile_apps ADD COLUMN display_name TEXT
+        CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 100);
+    `,
+  },
 ];
 
 /**

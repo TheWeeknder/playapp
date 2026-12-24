@@ -120,8 +120,14 @@ beforeEach(() => {
     recentApps: () => recent.list(),
     runningApps: async (all) => {
       runningAsked.push(all);
-      return ['Code.exe', 'ShellHost.exe', 'Slack.exe', 'Electron.exe'];
+      return [
+        { processName: 'Code.exe', description: 'Visual Studio Code' },
+        { processName: 'ShellHost.exe', description: 'Shell Host' },
+        { processName: 'Slack.exe', description: null },
+        { processName: 'Electron.exe', description: 'Electron' },
+      ];
     },
+    appName: (processName) => (processName.toLowerCase() === 'code.exe' ? 'Visual Studio Code' : null),
     playlists: { listPlaylists: async () => playlistResult, playlistLength: async () => null },
     covers: {
       remember: (playlists) => void remembered.push([...playlists]),
@@ -240,8 +246,11 @@ describe('validators', () => {
 describe('handlers', () => {
   it('creates and edits a profile, publishing a change after each successful write', async () => {
     const created = await value(handlers['profiles:create']({ name: 'Focus' }));
-    expect(created).toEqual({ id: created.id, name: 'Focus', apps: [], playlist: null, active: false });
-    await value(handlers['profiles:add-app']({ profileId: created.id, processName: 'Code.exe' }));
+    expect(created).toEqual({ id: created.id, name: 'Focus', apps: [], appNames: {}, playlist: null, active: false });
+    expect(await value(handlers['profiles:add-app']({ profileId: created.id, processName: 'Code.exe' }))).toMatchObject({
+      apps: ['Code.exe'],
+      appNames: { 'Code.exe': 'Visual Studio Code' }, // looked up in main, never sent by the window (D52)
+    });
     const done = await value(handlers['profiles:set-playlist']({ profileId: created.id, playlist: ID, name: 'Deep work' }));
     expect(done).toMatchObject({ active: true, playlist: { uri: URI, name: 'Deep work' } });
     expect((await value(handlers['profiles:rename']({ profileId: created.id, name: 'Deep' }))).name).toBe('Deep');
@@ -291,7 +300,7 @@ describe('handlers', () => {
       { processName: 'Code.exe', description: null },
     ]);
     expect(await value(handlers['apps:running']({ all: false }))).toEqual([
-      { processName: 'Code.exe', description: null },
+      { processName: 'Code.exe', description: 'Visual Studio Code' },
       { processName: 'Slack.exe', description: null },
     ]);
   });

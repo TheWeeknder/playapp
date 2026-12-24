@@ -3,6 +3,7 @@ import { PLAYLIST_INPUT_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../sh
 import { h, inputValue, submit } from '../dom.js';
 import {
   appCandidates,
+  appLabel,
   type Candidate,
   candidateNote,
   filterPlaylists,
@@ -89,14 +90,15 @@ function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
       : h(
           'ul',
           { class: 'chips', 'aria-label': 'Apps in this profile' },
-          profile.apps.map((app) =>
-            h(
+          profile.apps.map((app) => {
+            const label = appLabel(app, profile.appNames[app]);
+            return h(
               'li',
-              { class: 'chip app' },
-              h('span', {}, app),
-              h('button', { type: 'button', class: 'remove', 'aria-label': `Remove ${app}`, onclick: () => act.removeApp(app) }, '×'),
-            ),
-          ),
+              { class: 'chip app', title: app },
+              h('span', {}, label),
+              h('button', { type: 'button', class: 'remove', 'aria-label': `Remove ${label}`, onclick: () => act.removeApp(app) }, '×'),
+            );
+          }),
         ),
     h(
       'form',
@@ -179,7 +181,12 @@ function candidateList(items: Candidate[], act: Actions): HTMLElement {
       return h(
         'li',
         {},
-        h('span', { class: 'grow' }, h('span', {}, item.processName), item.description === null ? null : h('span', { class: 'muted' }, item.description)),
+        h(
+          'span',
+          { class: 'grow' },
+          h('span', { class: 'title' }, appLabel(item.processName, item.description)),
+          h('span', { class: 'muted' }, item.processName),
+        ),
         note === null
           ? h('button', { type: 'button', onclick: () => act.addApp(item.processName) }, 'Add')
           : h('span', { class: 'muted' }, note),

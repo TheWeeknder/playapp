@@ -9,6 +9,7 @@ export function profileView(p: ProfileSummary): ProfileView {
     id: p.id,
     name: p.name,
     apps: [...p.apps],
+    appNames: { ...p.appNames },
     playlist: p.playlist ? { uri: p.playlist.uri, name: p.playlist.name } : null,
     active: p.active,
   };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RecentApps } from '../../src/main/apps/recent-apps.js';
-import { parseProcessNames, parseTasklistCsv } from '../../src/main/apps/running-apps.js';
+import { AppNames, cleanAppName } from '../../src/main/apps/app-names.js';
+import { parseProcessList } from '../../src/main/apps/running-apps.js';
 
 describe('RecentApps', () => {
   it('keeps the most recent first, deduplicated ignoring case, up to the limit', () => {
@@ -27,34 +28,50 @@ describe('RecentApps', () => {
   });
 });
 
-describe('parseTasklistCsv', () => {
-  it('returns user-session exe names, deduplicated and sorted, without services (session 0)', () => {
-    const csv = [
-      '"System Idle Process","0","Services","0","8 K"',
-      '"svchost.exe","1200","Services","0","12,000 K"',
-      '"Code.exe","4000","Console","1","300,000 K"',
-      '"code.exe","4001","Console","1","120,000 K"',
-      '"msedge.exe","5000","Konsole","1","90,000 K"', // localized session name: still counted
-      '"Registry","100","Services","0","1 K"',
-      '"ApplicationFrameHost.exe","6000","Console","1","20,000 K"',
+describe('parseProcessList (D39, D52)', () => {
+  it('adds .exe, keeps the first non-empty name, dedupes ignoring case and sorts', () => {
+    const out = [
+      'msedge\tMicrosoft Edge',
+      'Code\t',
+      '',
+      '  code  \tVisual Studio Code',
+      'ApplicationFrameHost\tApplication Frame Host',
+      'msedge\tSomething else',
+      'Notepad\t  ',
       '',
     ].join('\r\n');
-    expect(parseTasklistCsv(csv)).toEqual(['ApplicationFrameHost.exe', 'Code.exe', 'msedge.exe']);
+    expect(parseProcessList(out)).toEqual([
+      { processName: 'ApplicationFrameHost.exe', description: 'Application Frame Host' },
+      { processName: 'Code.exe', description: 'Visual Studio Code' },
+      { processName: 'msedge.exe', description: 'Microsoft Edge' },
+      { processName: 'Notepad.exe', description: null },
+    ]);
   });
 
-  it('ignores lines that are not tasklist rows', () => {
-    expect(parseTasklistCsv('INFO: No tasks are running which match the specified criteria.')).toEqual([]);
+  it('caps a long name, and gives an empty list for empty output', () => {
+    expect(parseProcessList(`a\t${'x'.repeat(500)}`)[0]?.description).toHaveLength(100);
+    expect(parseProcessList('')).toEqual([]);
+    expect(parseProcessList('\r\n')).toEqual([]);
   });
 });
 
-describe('parseProcessNames (D39)', () => {
-  it('adds .exe, skips blank lines, dedupes ignoring case and sorts', () => {
-    const out = 'msedge\r\nCode\r\n\r\n  code  \r\nApplicationFrameHost\r\nmsedge\r\n';
-    expect(parseProcessNames(out)).toEqual(['ApplicationFrameHost.exe', 'Code.exe', 'msedge.exe']);
+describe('AppNames (D52)', () => {
+  it('looks names up ignoring case; a later name replaces an earlier one; empty names are ignored', () => {
+    const names = new AppNames();
+    names.remember('Code.exe', ' Visual Studio Code ');
+    expect(names.nameOf('code.EXE')).toBe('Visual Studio Code');
+    names.remember('code.exe', '');
+    names.remember('CODE.exe', null);
+    expect(names.nameOf('Code.exe')).toBe('Visual Studio Code');
+    names.remember('Code.exe', 'VS Code');
+    expect(names.nameOf(' Code.exe ')).toBe('VS Code');
+    expect(names.nameOf('msedge.exe')).toBeNull();
   });
 
-  it('gives an empty list for empty output', () => {
-    expect(parseProcessNames('')).toEqual([]);
-    expect(parseProcessNames('\r\n')).toEqual([]);
+  it('cleanAppName trims, caps at 100 and turns empty into null', () => {
+    expect(cleanAppName('  Spotify ')).toBe('Spotify');
+    expect(cleanAppName('x'.repeat(150))).toHaveLength(100);
+    expect(cleanAppName('   ')).toBeNull();
+    expect(cleanAppName(undefined)).toBeNull();
   });
 });

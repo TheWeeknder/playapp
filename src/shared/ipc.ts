@@ -16,6 +16,8 @@ export type ProfileView = {
   id: number;
   name: string;
   apps: string[];
+  /** Official names of the apps that have one, by process name as in `apps` (D52). */
+  appNames: Record<string, string>;
   playlist: { uri: string; name: string | null } | null;
   /** false until the profile has at least one app and a playlist (D24) */
   active: boolean;

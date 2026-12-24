@@ -13,6 +13,8 @@ export type ProfileRecord = {
   name: string;
   createdAt: number; // ms since epoch
   apps: string[]; // process names as entered ("Code.exe"), sorted case-insensitively
+  /** Official names of the apps that have one, by process name as in `apps` (D52). Never logged. */
+  appNames: Record<string, string>;
   playlist: PlaylistRecord | null;
 };
 
@@ -31,7 +33,10 @@ export interface ProfileRepository {
   rename(id: number, name: string): boolean;
   /** Also removes the profile's apps and playlist. False if there is no such profile. */
   delete(id: number): boolean;
-  addApp(id: number, processName: string): void;
+  /** `name` is the app's official name, if known (D52). */
+  addApp(id: number, processName: string, name?: string | null): void;
+  /** Saves a linked app's official name if it has none yet (case-insensitive). True if it did. */
+  nameApp(processName: string, name: string): boolean;
   /** False if the app wasn't in that profile. */
   removeApp(id: number, processName: string): boolean;
   /** The profile an app belongs to (case-insensitive), or null. */

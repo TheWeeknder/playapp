@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import path from 'node:path';
 import { app, nativeImage, Notification, safeStorage, shell, systemPreferences } from 'electron';
 import { accentColor, accountView, buildAppState } from './app-state.js';
+import { AppNames } from './apps/app-names.js';
 import { RecentApps } from './apps/recent-apps.js';
 import { listRunningApps, listWindowedApps } from './apps/running-apps.js';
 import { resolveClientId } from './config/client-id.js';
@@ -189,6 +190,7 @@ async function main(): Promise<void> {
   // windows or "(desktop)" for the desktop, D48; never with a title), and only when that line changes.
   const markText = (mark: string | null) => (mark === null ? '' : ` (${mark})`);
   const recentApps = new RecentApps();
+  const appNames = new AppNames(); // D52, in memory
   const watcher = new PaymoWatcher();
   let lastApp: string | null | undefined;
   let lastLine = '';
@@ -200,7 +202,12 @@ async function main(): Promise<void> {
         : `focus: ${reading.processName}${markText(switcher.focusMark(reading.processName, reading.title))}`;
     if (line !== lastLine) log(line);
     lastLine = line;
-    if (reading !== null && name !== lastApp) recentApps.record(reading.processName, reading.description);
+    if (reading !== null && name !== lastApp) {
+      recentApps.record(reading.processName, reading.description);
+      appNames.remember(reading.processName, reading.description);
+      // An app typed in by hand gets its official name the first time it is focused (D52).
+      if (profiles.nameApp(reading.processName, reading.description)) stateHub.publish();
+    }
     lastApp = name;
     if (reading === null) switcher.noFocus();
     else switcher.focus(reading.processName, reading.title);
@@ -234,7 +241,12 @@ async function main(): Promise<void> {
       state: () => stateHub.snapshot(),
       account: () => accountView(music.auth, music.isSigningIn()),
       recentApps: () => recentApps.list(),
-      runningApps: (all) => (all ? listRunningApps() : listWindowedApps()),
+      runningApps: async (all) => {
+        const apps = await (all ? listRunningApps() : listWindowedApps());
+        for (const a of apps) appNames.remember(a.processName, a.description);
+        return apps;
+      },
+      appName: (processName) => appNames.nameOf(processName),
       playlists: music.provider,
       covers,
       lengths,

@@ -131,6 +131,22 @@ describe('migration 2: shorter default timings (D51)', () => {
   });
 });
 
+describe('migration 3: official app names (D52)', () => {
+  it('keeps the linked apps of a version-2 database, with no name yet', () => {
+    const file = tempFile();
+    const old = openDb(file, MIGRATIONS.slice(0, 2));
+    old.run("INSERT INTO profiles (name, created_at) VALUES ('Focus', 0)");
+    old.run("INSERT INTO profile_apps (process_name, profile_id) VALUES ('Code.exe', 1)");
+    old.close();
+
+    const db = openDb(file);
+    expect(db.all('SELECT process_name, display_name FROM profile_apps')).toEqual([
+      { process_name: 'Code.exe', display_name: null },
+    ]);
+    expect(() => db.run("UPDATE profile_apps SET display_name = ''")).toThrow(/CHECK/);
+  });
+});
+
 describe('Db.transaction', () => {
   it('commits on success and rolls back on an error', () => {
     const db = openDb(':memory:');

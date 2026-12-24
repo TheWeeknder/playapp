@@ -158,6 +158,17 @@ describe('ProfileService', () => {
     }
   });
 
+  it('saves official app names for display, without a config change (D52)', () => {
+    const p = profiles.create('Focus');
+    expect(profiles.addApp(p.id, 'Code.exe', '  Visual Studio Code ').appNames).toEqual({ 'Code.exe': 'Visual Studio Code' });
+    profiles.addApp(p.id, 'notepad.exe', '   ');
+    const before = configs.length;
+    expect(profiles.nameApp('notepad.exe', '')).toBe(false);
+    expect(profiles.nameApp(' notepad.exe ', 'Notepad')).toBe(true);
+    expect(profiles.list().find((x) => x.id === p.id)?.appNames).toEqual({ 'Code.exe': 'Visual Studio Code', 'notepad.exe': 'Notepad' });
+    expect(configs).toHaveLength(before);
+  });
+
   it('deleting a profile frees its apps', () => {
     const p = focusProfile();
     profiles.delete(p.id);

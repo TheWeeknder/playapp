@@ -52,6 +52,11 @@ export type CandidateState =
 
 export type Candidate = AppChoice & { state: CandidateState };
 
+/** What an app is called on screen (D52): its official name, or its file name without ".exe". */
+export function appLabel(processName: string, name: string | null | undefined): string {
+  return name ?? processName.replace(/\.exe$/i, '');
+}
+
 /**
  * The app picker's list for one profile: recent apps first, then running ones, without
  * duplicates (case-insensitive), each marked with whether it can be added.

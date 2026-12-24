@@ -22,7 +22,7 @@ export function createSqliteStore(db: Db): Store {
 }
 
 type ProfileRow = { id: number; name: string; created_at: number };
-type AppRow = { profile_id: number; process_name: string };
+type AppRow = { profile_id: number; process_name: string; display_name: string | null };
 type PlaylistRow = { profile_id: number; uri: string; name: string | null };
 
 class SqliteProfiles implements ProfileRepository {
@@ -35,7 +35,7 @@ class SqliteProfiles implements ProfileRepository {
   list(): ProfileRecord[] {
     const rows = this.db.all<ProfileRow>('SELECT id, name, created_at FROM profiles ORDER BY id');
     const apps = this.db.all<AppRow>(
-      'SELECT profile_id, process_name FROM profile_apps ORDER BY process_name COLLATE NOCASE',
+      'SELECT profile_id, process_name, display_name FROM profile_apps ORDER BY process_name COLLATE NOCASE',
     );
     const playlists = this.db.all<PlaylistRow>('SELECT profile_id, uri, name FROM profile_playlists');
     return rows.map((row) => toRecord(row, apps, playlists));
@@ -45,7 +45,7 @@ class SqliteProfiles implements ProfileRepository {
     const row = this.db.get<ProfileRow>('SELECT id, name, created_at FROM profiles WHERE id = ?', id);
     if (row === undefined) return null;
     const apps = this.db.all<AppRow>(
-      'SELECT profile_id, process_name FROM profile_apps WHERE profile_id = ? ORDER BY process_name COLLATE NOCASE',
+      'SELECT profile_id, process_name, display_name FROM profile_apps WHERE profile_id = ? ORDER BY process_name COLLATE NOCASE',
       id,
     );
     const playlists = this.db.all<PlaylistRow>(
@@ -61,7 +61,7 @@ class SqliteProfiles implements ProfileRepository {
       name,
       createdAt,
     );
-    return { id: lastInsertRowid, name, createdAt, apps: [], playlist: null };
+    return { id: lastInsertRowid, name, createdAt, apps: [], appNames: {}, playlist: null };
   }
 
   rename(id: number, name: string): boolean {
@@ -72,8 +72,23 @@ class SqliteProfiles implements ProfileRepository {
     return this.db.run('DELETE FROM profiles WHERE id = ?', id).changes > 0;
   }
 
-  addApp(id: number, processName: string): void {
-    this.db.run('INSERT INTO profile_apps (process_name, profile_id) VALUES (?, ?)', processName, id);
+  addApp(id: number, processName: string, name: string | null = null): void {
+    this.db.run(
+      'INSERT INTO profile_apps (process_name, profile_id, display_name) VALUES (?, ?, ?)',
+      processName,
+      id,
+      name,
+    );
+  }
+
+  nameApp(processName: string, name: string): boolean {
+    return (
+      this.db.run(
+        'UPDATE profile_apps SET display_name = ? WHERE process_name = ? AND display_name IS NULL',
+        name,
+        processName,
+      ).changes > 0
+    );
   }
 
   removeApp(id: number, processName: string): boolean {
@@ -113,11 +128,13 @@ class SqliteProfiles implements ProfileRepository {
 
 function toRecord(row: ProfileRow, apps: AppRow[], playlists: PlaylistRow[]): ProfileRecord {
   const playlist = playlists.find((p) => p.profile_id === row.id);
+  const own = apps.filter((a) => a.profile_id === row.id);
   return {
     id: row.id,
     name: row.name,
     createdAt: row.created_at,
-    apps: apps.filter((a) => a.profile_id === row.id).map((a) => a.process_name),
+    apps: own.map((a) => a.process_name),
+    appNames: Object.fromEntries(own.flatMap((a) => (a.display_name === null ? [] : [[a.process_name, a.display_name]]))),
     playlist: playlist ? { uri: playlist.uri, name: playlist.name } : null,
   };
 }

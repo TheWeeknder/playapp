@@ -26,6 +26,7 @@ describe('ProfileRepository', () => {
       name: 'Focus',
       createdAt: 1000,
       apps: ['code.exe', 'WindowsTerminal.exe'], // sorted ignoring case, casing kept
+      appNames: {},
       playlist: { uri: URI, name: 'Deep work' },
     });
     expect(store.profiles.list().map((p) => p.id)).toEqual([focus.id, games.id]);
@@ -52,6 +53,19 @@ describe('ProfileRepository', () => {
     expect(store.profiles.ownerOfApp('Slack.exe')).toBeNull();
     expect(store.profiles.removeApp(p.id, 'code.exe')).toBe(true);
     expect(store.profiles.removeApp(p.id, 'code.exe')).toBe(false);
+  });
+
+  it('saves official app names on add, or later only where missing (D52)', () => {
+    const p = store.profiles.create('Focus', 0);
+    store.profiles.addApp(p.id, 'Code.exe', 'Visual Studio Code');
+    store.profiles.addApp(p.id, 'notepad.exe');
+    expect(store.profiles.get(p.id)?.appNames).toEqual({ 'Code.exe': 'Visual Studio Code' });
+
+    expect(store.profiles.nameApp('NOTEPAD.EXE', 'Notepad')).toBe(true); // ignoring case
+    expect(store.profiles.nameApp('code.exe', 'Something else')).toBe(false); // already named
+    expect(store.profiles.nameApp('Slack.exe', 'Slack')).toBe(false); // not linked
+    expect(store.profiles.list()[0]?.appNames).toEqual({ 'Code.exe': 'Visual Studio Code', 'notepad.exe': 'Notepad' });
+    expect(() => store.profiles.addApp(p.id, 'Slack.exe', 'x'.repeat(101))).toThrow(/CHECK/);
   });
 
   it('setPlaylist replaces the one playlist; refreshPlaylistName updates every profile using it', () => {

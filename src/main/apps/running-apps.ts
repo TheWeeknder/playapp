@@ -1,68 +1,58 @@
 import { execFile } from 'node:child_process';
+import type { AppChoice } from '../../shared/ipc.js';
+import { cleanAppName } from './app-names.js';
 
 /**
- * Image names from `tasklist /fo csv /nh` output: one deduplicated, sorted name per process in
- * a user session. Session 0 (services) is left out. Never `/v`, which would add window titles.
- * Columns: "Image Name","PID","Session Name","Session#","Mem Usage". The session name is
- * translated on non-English Windows, so the session number is used instead.
+ * Lines of "<process name>\t<file description>" (no extension) as apps: `.exe` names,
+ * deduplicated ignoring case (the first non-empty name wins), sorted by file name.
  */
-export function parseTasklistCsv(text: string): string[] {
-  const names = new Map<string, string>();
+export function parseProcessList(text: string): AppChoice[] {
+  const apps = new Map<string, AppChoice>();
   for (const line of text.split(/\r?\n/)) {
-    const fields = [...line.matchAll(/"([^"]*)"/g)].map((m) => m[1] ?? '');
-    const [image, , , session] = fields;
-    if (image === undefined || session === undefined || session === '0') continue;
-    if (!/\.exe$/i.test(image)) continue;
-    const key = image.toLowerCase();
-    if (!names.has(key)) names.set(key, image);
-  }
-  return [...names.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-}
-
-/**
- * Process names (no extension), one per line, as `.exe` names: deduplicated and sorted like
- * `parseTasklistCsv`.
- */
-export function parseProcessNames(text: string): string[] {
-  const names = new Map<string, string>();
-  for (const line of text.split(/\r?\n/)) {
-    const name = line.trim();
+    const [rawName = '', ...rest] = line.split('\t');
+    const name = rawName.trim();
     if (name === '') continue;
-    const image = `${name}.exe`;
-    const key = image.toLowerCase();
-    if (!names.has(key)) names.set(key, image);
+    const processName = `${name}.exe`;
+    const key = processName.toLowerCase();
+    const description = cleanAppName(rest.join('\t'));
+    const known = apps.get(key);
+    if (known === undefined) apps.set(key, { processName, description });
+    else if (known.description === null && description !== null) known.description = description;
   }
-  return [...names.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  return [...apps.values()].sort((a, b) => a.processName.localeCompare(b.processName, 'en', { sensitivity: 'base' }));
 }
 
 /**
- * Apps with a main window in a user session (D39). Reads only the window handle, never its
- * title: `tasklist` can only filter by window with `/v`, which returns titles.
+ * Each process in a user session (session 0 is services) with its file description, the name
+ * Task Manager shows (D52). Never the window title. `windowed` keeps only apps with a main window
+ * (D39), read by handle only.
  */
-const WINDOWED =
-  'Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.SessionId -ne 0 } | ForEach-Object { $_.ProcessName }';
+function command(windowed: boolean): string {
+  const filter = windowed ? '$_.MainWindowHandle -ne 0 -and $_.SessionId -ne 0' : '$_.SessionId -ne 0';
+  return `Get-Process | Where-Object { ${filter} } | ForEach-Object { "$($_.ProcessName)\`t$($_.Description)" }`;
+}
 
 /** Runs Windows PowerShell (built in: no dependency). Only when the user asks for the list. */
-export function listWindowedApps(): Promise<string[]> {
+function listApps(windowed: boolean): Promise<AppChoice[]> {
   return new Promise((resolve, reject) => {
     execFile(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', WINDOWED],
-      { windowsHide: true, timeout: 5_000 },
+      ['-NoProfile', '-NonInteractive', '-Command', command(windowed)],
+      { windowsHide: true, timeout: 10_000 },
       (error, stdout) => {
         if (error) reject(error);
-        else resolve(parseProcessNames(stdout));
+        else resolve(parseProcessList(stdout));
       },
     );
   });
 }
 
-/** Runs `tasklist` (built into Windows: no dependency). Only when the user asks for the list. */
-export function listRunningApps(): Promise<string[]> {
-  return new Promise((resolve, reject) => {
-    execFile('tasklist', ['/fo', 'csv', '/nh'], { windowsHide: true, timeout: 5_000 }, (error, stdout) => {
-      if (error) reject(error);
-      else resolve(parseTasklistCsv(stdout));
-    });
-  });
+/** Apps with a main window (D39), with their names. */
+export function listWindowedApps(): Promise<AppChoice[]> {
+  return listApps(true);
+}
+
+/** Every app in a user session, with their names. */
+export function listRunningApps(): Promise<AppChoice[]> {
+  return listApps(false);
 }

@@ -1,3 +1,4 @@
+import { cleanAppName } from '../apps/app-names.js';
 import { PLAYLIST_NAME_MAX } from '../../shared/limits.js';
 import { normalizePlaylist } from '../config/playlist.js';
 import { appKey } from '../core/config.js';
@@ -55,7 +56,8 @@ export class ProfileService {
     });
   }
 
-  addApp(id: number, rawProcessName: string): ProfileSummary {
+  /** `name` is the app's official name, if known (D52); it is saved with the app for display. */
+  addApp(id: number, rawProcessName: string, name: string | null = null): ProfileSummary {
     const app = checkProcessName(rawProcessName);
     return this.config.change(() => {
       this.requireProfile(id);
@@ -86,9 +88,18 @@ export class ProfileService {
           'processName',
         );
       }
-      this.store.profiles.addApp(id, app);
+      this.store.profiles.addApp(id, app, cleanAppName(name));
       return this.summary(id);
     });
+  }
+
+  /**
+   * A linked app was seen with its official name: saves it if the app has none yet (D52), for an
+   * app typed in by hand. Display only, so the switching config isn't rebuilt. True if saved.
+   */
+  nameApp(processName: string, name: string | null): boolean {
+    const clean = cleanAppName(name);
+    return clean !== null && this.store.profiles.nameApp(processName.trim(), clean);
   }
 
   removeApp(id: number, processName: string): ProfileSummary {

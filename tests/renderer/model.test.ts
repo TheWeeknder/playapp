@@ -3,6 +3,7 @@ import type { ProfileView, SettingsView } from '../../src/shared/ipc.js';
 import {
   accountText,
   appCandidates,
+  appLabel,
   canSignIn,
   canSignOut,
   parseSetting,
@@ -34,6 +35,7 @@ const profile = (id: number, name: string, apps: string[] = [], playlist: Profil
   id,
   name,
   apps,
+  appNames: {},
   playlist,
   active: apps.length > 0 && playlist !== null,
 });
@@ -369,5 +371,13 @@ describe('the Now Playing box (D46)', () => {
     expect(miniPlayerShown('profile', { kind: 'nothing' })).toBe(false);
     expect(miniPlayerShown('profile', { kind: 'other', isPlaying: true })).toBe(false);
     expect(miniPlayerShown('settings', { kind: 'unavailable', problem: 'signedOut' })).toBe(false);
+  });
+});
+
+describe('appLabel (D52)', () => {
+  it("shows the official name, or the file name without .exe when there isn't one", () => {
+    expect(appLabel('Code.exe', 'Visual Studio Code')).toBe('Visual Studio Code');
+    expect(appLabel('notepad.EXE', null)).toBe('notepad');
+    expect(appLabel('Game.exe', undefined)).toBe('Game');
   });
 });

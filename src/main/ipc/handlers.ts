@@ -33,7 +33,9 @@ export type HandlerDeps = {
   state: () => AppState;
   account: () => AccountView;
   recentApps: () => AppChoice[];
-  runningApps: (all: boolean) => Promise<string[]>;
+  runningApps: (all: boolean) => Promise<AppChoice[]>;
+  /** An app's official name seen this session, saved when it is linked (D52). */
+  appName: (processName: string) => string | null;
   playlists: PlaylistSource;
   /** Playlist covers, in memory only (D41). */
   covers: Pick<Covers, 'remember' | 'dataUrl'>;
@@ -132,7 +134,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     ),
     'profiles:add-app': handler(
       'profiles:add-app',
-      ({ profileId, processName }) => profileView(profiles.addApp(profileId, processName)),
+      ({ profileId, processName }) => profileView(profiles.addApp(profileId, processName, deps.appName(processName))),
       true,
     ),
     'profiles:remove-app': handler(
@@ -175,7 +177,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     ),
     'apps:recent': handler('apps:recent', () => deps.recentApps().filter((a) => pickable(a.processName))),
     'apps:running': handler('apps:running', async ({ all }) =>
-      (await deps.runningApps(all)).filter(pickable).map((processName) => ({ processName, description: null })),
+      (await deps.runningApps(all)).filter((a) => pickable(a.processName)),
     ),
     'playlists:list': handler('playlists:list', async () => {
       const result = await deps.playlists.listPlaylists();
