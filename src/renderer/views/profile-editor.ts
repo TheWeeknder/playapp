@@ -135,12 +135,12 @@ function runningNow(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
     h(
       'div',
       { class: 'row' },
+      h('button', { type: 'button', onclick: () => act.loadRunning(all) }, 'Reload'),
       h(
         'button',
         { type: 'button', class: 'link', onclick: () => act.loadRunning(!all) },
         all ? 'Show only apps with a window' : 'Show all running apps',
       ),
-      h('button', { type: 'button', class: 'link', onclick: () => act.loadRunning(all) }, 'Reload'),
     ),
   ];
 }
