@@ -268,9 +268,9 @@ describe('handlers', () => {
   });
 
   it('converts settings to seconds and minutes both ways, with the service bounds', async () => {
-    expect(await value(handlers['settings:update']({ enterDwellSec: 5, overrideMin: 2 }))).toEqual({
-      enterDwellSec: 5,
-      leaveDwellSec: 60,
+    expect(await value(handlers['settings:update']({ enterDwellSec: 8, overrideMin: 2 }))).toEqual({
+      enterDwellSec: 8,
+      leaveDwellSec: 5,
       overrideMin: 2,
       ignoredApps: ['Spotify.exe'],
     });

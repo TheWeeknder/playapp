@@ -186,7 +186,7 @@ describe('ConfigService', () => {
 
   it('builds timings, the ignore list and ownProcess from the database', () => {
     const config = service.build();
-    expect(config).toMatchObject({ enterDwellMs: 10_000, leaveDwellMs: 60_000, manualOverrideMs: 300_000 });
+    expect(config).toMatchObject({ enterDwellMs: 5_000, leaveDwellMs: 5_000, manualOverrideMs: 60_000 });
     expect([...config.ignoredApps]).toEqual(['spotify.exe']);
     expect(config.ownProcess).toBe('electron.exe');
   });
@@ -194,9 +194,9 @@ describe('ConfigService', () => {
 
 describe('SettingsService', () => {
   it('updates timings and notifies with the new config', () => {
-    settings.update({ enterDwellMs: 5_000 });
-    expect(settings.get().enterDwellMs).toBe(5_000);
-    expect(configs.at(-1)?.enterDwellMs).toBe(5_000);
+    settings.update({ enterDwellMs: 8_000 });
+    expect(settings.get().enterDwellMs).toBe(8_000);
+    expect(configs.at(-1)?.enterDwellMs).toBe(8_000);
   });
 
   const limits = [

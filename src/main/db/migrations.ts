@@ -53,6 +53,16 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `,
   },
+  {
+    version: 2,
+    // D51: shorter default timings: 5 s before the first playlist, 5 s before switching, a 1-minute
+    // pause. Each timing still at its old default moves; one the user changed is kept.
+    sql: `
+      UPDATE settings SET enter_dwell_ms = 5000 WHERE id = 1 AND enter_dwell_ms = 10000;
+      UPDATE settings SET leave_dwell_ms = 5000 WHERE id = 1 AND leave_dwell_ms = 60000;
+      UPDATE settings SET manual_override_ms = 60000 WHERE id = 1 AND manual_override_ms = 300000;
+    `,
+  },
 ];
 
 /**

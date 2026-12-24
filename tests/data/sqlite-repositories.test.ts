@@ -84,18 +84,18 @@ describe('IgnoredAppsRepository', () => {
 
 describe('SettingsRepository', () => {
   it('returns the defaults and applies partial updates', () => {
-    expect(store.settings.get()).toEqual({ enterDwellMs: 10000, leaveDwellMs: 60000, manualOverrideMs: 300000 });
+    expect(store.settings.get()).toEqual({ enterDwellMs: 5000, leaveDwellMs: 5000, manualOverrideMs: 60000 });
     expect(store.settings.update({ leaveDwellMs: 30000 })).toEqual({
-      enterDwellMs: 10000,
+      enterDwellMs: 5000,
       leaveDwellMs: 30000,
-      manualOverrideMs: 300000,
+      manualOverrideMs: 60000,
     });
     expect(store.settings.get().leaveDwellMs).toBe(30000);
   });
 
   it('rejects out-of-bounds values and keeps the old ones', () => {
     expect(() => store.settings.update({ enterDwellMs: 1 })).toThrow(/CHECK/);
-    expect(store.settings.get().enterDwellMs).toBe(10000);
+    expect(store.settings.get().enterDwellMs).toBe(5000);
   });
 });
 

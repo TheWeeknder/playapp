@@ -12,6 +12,10 @@ export type ConfigInput = {
   ownProcess?: string;
 };
 
+/**
+ * Fallbacks for a Config built without settings (the core tests use these timings). The app
+ * always passes the saved settings, whose defaults are 5 s / 5 s / 1 min (migration 2, D51).
+ */
 export const DEFAULTS = {
   enterDwellMs: 10_000,
   leaveDwellMs: 60_000,

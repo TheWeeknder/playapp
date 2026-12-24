@@ -31,7 +31,8 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const v2: Migration = { version: 2, sql: 'CREATE TABLE extra (x INTEGER)' };
+const LATEST = MIGRATIONS.length;
+const next: Migration = { version: LATEST + 1, sql: 'CREATE TABLE extra (x INTEGER)' };
 
 describe('Db.open and migrations', () => {
   it('creates a fresh database at the latest version, with the defaults', () => {
@@ -39,9 +40,9 @@ describe('Db.open and migrations', () => {
     expect(version(db)).toBe(MIGRATIONS.length);
     expect(db.get('SELECT * FROM settings')).toEqual({
       id: 1,
-      enter_dwell_ms: 10000,
-      leave_dwell_ms: 60000,
-      manual_override_ms: 300000,
+      enter_dwell_ms: 5000,
+      leave_dwell_ms: 5000,
+      manual_override_ms: 60000,
     });
     expect(db.all('SELECT process_name FROM ignored_apps')).toEqual([{ process_name: 'Spotify.exe' }]);
     expect(db.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 });
@@ -54,10 +55,10 @@ describe('Db.open and migrations', () => {
     first.close();
 
     const again = openDb(file);
-    expect(version(again)).toBe(1);
+    expect(version(again)).toBe(LATEST);
     expect(again.get('SELECT value FROM meta')).toEqual({ value: 'v' });
     expect(again.get('PRAGMA journal_mode')).toEqual({ journal_mode: 'wal' });
-    expect(existsSync(`${file}.bak-v1`)).toBe(false);
+    expect(existsSync(`${file}.bak-v${LATEST}`)).toBe(false);
   });
 
   it('backs up an existing database before migrating it, then applies only the new migration', () => {
@@ -66,35 +67,67 @@ describe('Db.open and migrations', () => {
     first.run("INSERT INTO meta (key, value) VALUES ('k', 'v')");
     first.close();
 
-    const upgraded = openDb(file, [...MIGRATIONS, v2]);
-    expect(version(upgraded)).toBe(2);
+    const upgraded = openDb(file, [...MIGRATIONS, next]);
+    expect(version(upgraded)).toBe(LATEST + 1);
     expect(upgraded.all('SELECT * FROM extra')).toEqual([]);
-    expect(upgraded.get('SELECT value FROM meta')).toEqual({ value: 'v' }); // v1 didn't run again
+    expect(upgraded.get('SELECT value FROM meta')).toEqual({ value: 'v' }); // the old migrations didn't run again
 
-    const backup = openDb(`${file}.bak-v1`); // the copy is still at v1
-    expect(version(backup)).toBe(1);
+    const backup = openDb(`${file}.bak-v${LATEST}`); // the copy is still at the old version
+    expect(version(backup)).toBe(LATEST);
     expect(backup.get('SELECT value FROM meta')).toEqual({ value: 'v' });
   });
 
   it('refuses a database that is newer than this app', () => {
     const file = tempFile();
-    openDb(file, [...MIGRATIONS, v2]).close();
-    expect(() => openDb(file)).toThrow('playapp.db has schema version 2, but this playapp only knows up to version 1');
+    openDb(file, [...MIGRATIONS, next]).close();
+    expect(() => openDb(file)).toThrow(
+      `playapp.db has schema version ${LATEST + 1}, but this playapp only knows up to version ${LATEST}`,
+    );
   });
 
   it('rolls a failing migration back completely and keeps the old version', () => {
     const file = tempFile();
     openDb(file).close();
-    const broken: Migration = { version: 2, sql: 'CREATE TABLE half (x INTEGER); NOT VALID SQL' };
+    const broken: Migration = { version: LATEST + 1, sql: 'CREATE TABLE half (x INTEGER); NOT VALID SQL' };
     expect(() => openDb(file, [...MIGRATIONS, broken])).toThrow();
 
     const db = openDb(file);
-    expect(version(db)).toBe(1);
+    expect(version(db)).toBe(LATEST);
     expect(db.get("SELECT name FROM sqlite_master WHERE name = 'half'")).toBeUndefined();
   });
 
   it('rejects a migration list that is out of order', () => {
     expect(() => openDb(':memory:', [{ version: 2, sql: '' }])).toThrow('versions must be 1, 2, 3');
+  });
+});
+
+describe('migration 2: shorter default timings (D51)', () => {
+  const settingsOf = (db: Db) =>
+    db.get('SELECT enter_dwell_ms, leave_dwell_ms, manual_override_ms FROM settings');
+
+  /** A 0.5.1 database (version 1), with the given timings saved, then opened by this app. */
+  function upgradeFrom(enter: number, leave: number, override: number): Db {
+    const file = tempFile();
+    const old = openDb(file, MIGRATIONS.slice(0, 1));
+    old.run('UPDATE settings SET enter_dwell_ms = ?, leave_dwell_ms = ?, manual_override_ms = ?', enter, leave, override);
+    old.close();
+    return openDb(file);
+  }
+
+  it('moves timings still at the old defaults to 5 s, 5 s and 1 minute', () => {
+    expect(settingsOf(upgradeFrom(10000, 60000, 300000))).toEqual({
+      enter_dwell_ms: 5000,
+      leave_dwell_ms: 5000,
+      manual_override_ms: 60000,
+    });
+  });
+
+  it('keeps each timing the user changed', () => {
+    expect(settingsOf(upgradeFrom(20000, 60000, 600000))).toEqual({
+      enter_dwell_ms: 20000,
+      leave_dwell_ms: 5000,
+      manual_override_ms: 600000,
+    });
   });
 });
 
