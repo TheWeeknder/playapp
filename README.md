@@ -71,7 +71,7 @@ The [design doc](docs/design-doc.md) records each decision and the reason for it
 
 Electron, TypeScript, SQLite (`node:sqlite`), Vitest and electron-builder. The only runtime dependency is [`@paymoapp/active-window`](https://www.npmjs.com/package/@paymoapp/active-window), which reports the focused window.
 
-I built playapp with [Claude Code](https://claude.com/claude-code) as a coding partner, and most commits credit it as co-author.
+I built playapp using [Claude Code](https://claude.com/claude-code).
 
 ## Development
 
