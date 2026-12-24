@@ -20,11 +20,7 @@ Download the **playapp Setup** file (`playapp Setup <version>.exe`) from the per
 
 Your browser may warn that the file "isn't commonly downloaded". That's normal for a small new app. In the downloads list, choose **⋯ → Keep** (in Chrome: **Keep**).
 
-![The browser's download warning, with Keep](images/download-warning.png)
-
 Run the file. If Windows says **"Windows protected your PC"**, click **More info**, then **Run anyway**.
-
-![Windows protected your PC, with Run anyway](images/smartscreen.png)
 
 playapp installs for your account only (no admin rights needed) and starts.
 
