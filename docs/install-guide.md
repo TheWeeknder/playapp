@@ -32,10 +32,10 @@ Wait until they tell you you've been added. Until then, signing in shows "This S
 2. The first time, the playapp window opens by itself, with **four steps** at the top of its main page:
    1. **Sign in to Spotify:** click **Sign in to Spotify** on the main page (it is also in **Settings**, at the bottom left). Your browser opens, so approve playapp there, then come back.
    2. **Create a profile:** click **New profile** on the left, type a name, such as "Focus", and click **Create**.
-   3. **Add an app to it:** click the profile's card on the left and add the app you use for that activity.
+   3. **Add an app to it:** click the profile's card on the left and add the app you use for that activity. Apps are listed by their name, such as **Visual Studio Code**, with the program file (`Code.exe`) under it.
       - **Recently focused** lists apps you've just used.
       - **Show running apps** lists apps with an open window, 10 at a time. **Show all running apps** lists everything, background programs included.
-      - You can also type the app's program file name, such as `WINWORD.EXE` for Word.
+      - You can also type the app's program file name, such as `WINWORD.EXE` for Word. It shows its full name once playapp has seen that app in front.
    4. **Pick a playlist for it:** click **Choose a playlist**, then **Use** next to the one you want, or paste a Spotify playlist link.
 
    Each step gets a ✓ when it's done. When all four have one, the box goes away.
