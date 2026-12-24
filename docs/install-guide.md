@@ -22,7 +22,7 @@ Your browser may warn that the file "isn't commonly downloaded". That's normal f
 
 Run the file. If Windows says **"Windows protected your PC"**, click **More info**, then **Run anyway**.
 
-playapp installs for your account only (no admin rights needed) and starts.
+playapp installs for your account only (no admin rights needed) and starts. It adds a playapp icon to your desktop and the Start menu.
 
 ### 2. Find playapp
 
