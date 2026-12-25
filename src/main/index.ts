@@ -154,10 +154,10 @@ async function main(): Promise<void> {
     tray?.setHold(holdText(holdView(hold), clockTime));
     stateHub.publish();
   };
-  // The manual-override pause ran out by itself (D49).
+  // The manual-override pause ran out by itself (D49): like Resume switching, minus the button (D57).
   const onPauseOver = () => {
     log('pause: off (timer)');
-    player.pauseOver();
+    player.resume();
     stateHub.publish(); // the window drops its "Switching paused" card (D50)
     notifier.pauseOver();
   };

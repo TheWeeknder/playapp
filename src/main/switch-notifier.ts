@@ -22,8 +22,8 @@ export function switchNotice(
   if (result.outcome === 'overridden') {
     const minutes = `${pauseMinutes} minute${pauseMinutes === 1 ? '' : 's'}`;
     return {
-      title: 'Switching paused',
-      body: `You changed or paused the music in Spotify, so playapp won't switch playlists for ${minutes}.`,
+      title: 'You paused/changed the music.',
+      body: `playapp will now pause switching for ${minutes}. Click here to resume or extend pause in settings.`,
     };
   }
   if (result.outcome === 'failed') return { title: "The playlist didn't start", body: PROBLEMS[result.reason] };

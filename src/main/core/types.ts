@@ -12,7 +12,9 @@ export type Input =
   | { kind: 'hold'; durationMs: number | null; timestamp: number } // "Keep current music": no switching (null = until released)
   | { kind: 'release'; timestamp: number } // end the hold
   | { kind: 'playResult'; profileId: string; outcome: PlayOutcome; timestamp: number } // what the music provider did with a play effect
-  | { kind: 'configChanged'; timestamp: number }; // profiles or settings were edited: step() now gets the new config (D23)
+  // Profiles or settings were edited: step() now gets the new config (D23). `pauseDeltaMs`: how much
+  // longer (or, negative, shorter) the manual-override pause setting became (D58).
+  | { kind: 'configChanged'; pauseDeltaMs?: number; timestamp: number };
 
 /**
  * How a play effect ended: 'ok' = playing; 'overridden' = the user's own music is playing, so

@@ -40,23 +40,16 @@ export class PlayController {
     return this.chain;
   }
 
-  /** "Resume switching": only after an override. The next play then skips the override check. */
+  /**
+   * "Resume switching", or the manual-override pause ran out by itself (D57): only after an override.
+   * The next play then skips the override check, or music that is still paused would pause it again.
+   */
   resume(): boolean {
     if (!this.overridden) return false;
     this.overridden = false;
     this.forceNext = true;
     this.onStatus('Idle');
     return true;
-  }
-
-  /**
-   * The manual-override pause ran out by itself (D49): "Paused by you" is cleared. Unlike Resume,
-   * the next play still checks for an override, so the user's own music is left alone (D17).
-   */
-  pauseOver(): void {
-    if (!this.overridden) return;
-    this.overridden = false;
-    this.onStatus('Idle');
   }
 
   /**

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { createConfig } from '../../src/main/core/config.js';
+import { Switcher } from '../../src/main/core/switcher.js';
 import type { PlayOutcome } from '../../src/main/core/types.js';
 import { MockProvider } from '../../src/main/music/mock-provider.js';
 import type { MusicProvider, PlayResult } from '../../src/main/music/music-provider.js';
 import { PlayController, statusFor } from '../../src/main/play-controller.js';
+import { FakeScheduler } from '../core/helpers/fake-scheduler.js';
+import { TEST_PROFILES } from '../core/helpers/profiles.js';
 
 const effect = { type: 'play' as const, profileId: 'focus', playlistId: 'spotify:playlist:abc' };
 
@@ -101,18 +105,68 @@ describe('PlayController', () => {
     expect(forces).toEqual([false, true, false]);
   });
 
-  it('pauseOver() (the pause ran out, D49) clears "Paused by you" but still checks the next play', async () => {
-    const { provider, forces } = scripted([{ outcome: 'overridden' }]);
-    const { controller, statuses } = setup(provider);
-    controller.pauseOver(); // no override yet: nothing happens
+  it('resume() before any override does nothing', () => {
+    const { controller, statuses } = setup(scripted([]).provider);
+    expect(controller.resume()).toBe(false);
     expect(statuses).toEqual([]);
+  });
+});
 
-    await controller.handle(effect); // overridden
-    controller.pauseOver();
-    expect(statuses).toEqual(['Paused by you', 'Idle']);
-    expect(controller.resume()).toBe(false); // nothing left to resume
-    await controller.handle(effect);
-    expect(forces).toEqual([false, false]);
+describe('when the manual-override pause runs out (D57)', () => {
+  it('plays the playlist once instead of pausing again, and still notices the next override', async () => {
+    let playing = false;
+    let started = false;
+    const provider: MusicProvider = {
+      name: 'like Spotify',
+      play: async (_uri, { force }) => {
+        if (started && !playing && !force) return { outcome: 'overridden' };
+        started = playing = true;
+        return { outcome: 'ok' };
+      },
+    };
+    const outcomes: PlayOutcome[] = [];
+    const scheduler = new FakeScheduler();
+    let plays = Promise.resolve();
+    const wait = async (ms: number) => {
+      scheduler.advanceBy(ms);
+      await plays;
+    };
+    // Wired like index.ts. Enter 10 s, leave 60 s, pause 300 s.
+    const switcher: Switcher = new Switcher(
+      createConfig({ profiles: TEST_PROFILES }),
+      scheduler,
+      (e) => (plays = controller.handle(e)),
+      undefined,
+      () => controller.resume(),
+    );
+    const controller = new PlayController(
+      provider,
+      (id, outcome) => {
+        outcomes.push(outcome);
+        switcher.playResult(id, outcome);
+      },
+      () => {},
+      () => {},
+    );
+
+    switcher.focus('Code.exe', '');
+    await wait(10_000);
+    playing = false; // paused by hand in Spotify
+    switcher.focus('Slack.exe', '');
+    await wait(60_000);
+    expect(outcomes).toEqual(['ok', 'overridden']);
+
+    await wait(300_000); // the pause ends
+    await wait(10_000);
+    expect(outcomes).toEqual(['ok', 'overridden', 'ok']);
+    expect(playing).toBe(true);
+    await wait(900_000);
+    expect(outcomes).toHaveLength(3);
+
+    playing = false; // paused by hand again
+    switcher.focus('Code.exe', '');
+    await wait(60_000);
+    expect(outcomes).toEqual(['ok', 'overridden', 'ok', 'overridden']);
   });
 });
 

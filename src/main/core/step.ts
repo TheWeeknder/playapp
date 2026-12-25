@@ -120,7 +120,7 @@ function applyInput(state: State, input: Input, config: Config): State {
       // Failed: nothing of ours is playing. No retry now; the next linked focus starts a fresh dwell.
       return withDeadline({ ...state, currentProfileId: null, currentPlaylistId: null });
     case 'configChanged':
-      return applyConfigChange(state, input.timestamp, config);
+      return applyConfigChange(state, input.timestamp, config, input.pauseDeltaMs ?? 0);
   }
 }
 
@@ -132,9 +132,11 @@ function applyInput(state: State, input: Input, config: Config): State {
  * - The playing profile is forgotten (currentProfileId = null) if it was deleted or its playlist
  *   changed, so focusing its app plays the new playlist after the enter dwell. What's playing in
  *   Spotify is left alone.
- * - New timings apply from the next dwell or pause; existing deadlines and the pause are kept.
+ * - New dwell times apply from the next dwell; existing deadlines are kept.
+ * - A running manual-override pause gets the new length (D58): its end moves by `pauseDeltaMs`. If
+ *   that has already passed, the pause is due now.
  */
-function applyConfigChange(state: State, now: number, config: Config): State {
+function applyConfigChange(state: State, now: number, config: Config, pauseDeltaMs: number): State {
   const current = config.profiles.find((p) => p.id === state.currentProfileId);
   const keepCurrent = current !== undefined && current.playlistId === state.currentPlaylistId;
   const focusedProfileId = state.focusedApp === null ? null : (config.profileByApp.get(state.focusedApp) ?? null);
@@ -144,6 +146,7 @@ function applyConfigChange(state: State, now: number, config: Config): State {
       currentProfileId: keepCurrent ? state.currentProfileId : null,
       currentPlaylistId: keepCurrent ? state.currentPlaylistId : null,
       focusedProfileId,
+      pausedUntil: state.pausedUntil === null ? null : Math.max(now, state.pausedUntil + pauseDeltaMs),
     },
     now,
     config,

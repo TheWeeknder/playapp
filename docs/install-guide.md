@@ -69,7 +69,7 @@ Click **Choose a playlist**, then **Use** next to the one you want (or paste a S
 
 **Switching.** playapp waits about 5 seconds before it changes the playlist, so a quick click on another app doesn't change the music. Going to the desktop cancels a switch that hasn't happened yet.
 
-**Playing something else yourself.** If you pick other music in Spotify, playapp leaves it alone for 1 minute. The card at the bottom left turns amber. Click **Resume switching** to let playapp switch again now.
+**Playing something else yourself.** If you pause the music or pick something else in Spotify, playapp leaves it alone for 1 minute, and the card at the bottom left turns amber. After that, it plays your app's playlist again. Click **Resume switching** if you don't want to wait, or use **Keep current music** (below) to keep yours for longer. You can also set a longer pause in **Settings**; it counts right away.
 
 ![Switching paused, with Resume switching](images/switching-paused.png)
 

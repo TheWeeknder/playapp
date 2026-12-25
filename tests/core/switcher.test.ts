@@ -17,6 +17,40 @@ function setup() {
   return { scheduler, switcher, played };
 }
 
+describe('a new pause length during a manual-override pause (D58)', () => {
+  /** Paused at 0 until 300 000; at 60 000 the settings become `next`. Returns when the pause ended. */
+  function changeAt60s(next: { manualOverrideMs?: number; enterDwellMs?: number }) {
+    const scheduler = new FakeScheduler();
+    const ends: number[] = [];
+    const switcher = new Switcher(config, scheduler, () => {}, undefined, () => ends.push(scheduler.now()));
+    switcher.manualOverride();
+    scheduler.advanceBy(60_000);
+    switcher.updateConfig(createConfig({ profiles: TEST_PROFILES, ...next }));
+    const until = switcher.pausedUntil();
+    scheduler.advanceBy(3_600_000);
+    return { until, ends };
+  }
+
+  it('moves the end by the difference, longer or shorter', () => {
+    expect(changeAt60s({ manualOverrideMs: 600_000 })).toEqual({ until: 600_000, ends: [600_000] });
+    expect(changeAt60s({ manualOverrideMs: 120_000 })).toEqual({ until: 120_000, ends: [120_000] });
+  });
+
+  it('ends the pause right away when the new end has already passed', () => {
+    expect(changeAt60s({ manualOverrideMs: 60_000 }).ends).toEqual([60_000]);
+  });
+
+  it('leaves the pause alone for other changes', () => {
+    expect(changeAt60s({ enterDwellMs: 5_000 })).toEqual({ until: 300_000, ends: [300_000] });
+  });
+
+  it('starts no pause when none is running', () => {
+    const { switcher } = setup();
+    switcher.updateConfig(createConfig({ profiles: TEST_PROFILES, manualOverrideMs: 600_000 }));
+    expect(switcher.pausedUntil()).toBeNull();
+  });
+});
+
 describe('15. Switcher + FakeScheduler', () => {
   it('a finished dwell fires through the scheduler at the right fake time, once', () => {
     const { scheduler, switcher, played } = setup();

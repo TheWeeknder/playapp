@@ -98,8 +98,9 @@ export class Switcher {
   /** Profiles or settings changed while running: switch to `config` and apply the D23 rule. */
   updateConfig(config: Config): void {
     if (this.disposed) return;
+    const pauseDeltaMs = config.manualOverrideMs - this.config.manualOverrideMs;
     this.config = config;
-    this.send({ kind: 'configChanged', timestamp: this.scheduler.now() });
+    this.send({ kind: 'configChanged', pauseDeltaMs, timestamp: this.scheduler.now() });
   }
 
   /** Report what the music provider did with a play effect. */
